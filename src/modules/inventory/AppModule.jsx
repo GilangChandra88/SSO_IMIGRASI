@@ -1,6 +1,6 @@
 import React from 'react';
 import { Routes, Route, Link, Navigate } from 'react-router-dom';
-import { FaArrowLeft, FaBoxes, FaExchangeAlt, FaThLarge } from 'react-icons/fa';
+import { FaBoxes, FaExchangeAlt, FaThLarge } from 'react-icons/fa';
 import AppLayout from '@/layouts/AppLayout';
 import InventoriProvider from './konteks/InventoriProvider';
 import Dashboard from './pages/Dashboard';
@@ -39,18 +39,6 @@ const MENU = [
 
 const renderNav = ({ isCollapsed, navItemClass, path }) => (
   <>
-    {/* Menu Portal SSO */}
-    <div>
-      <div className="space-y-1">
-        <Link to="/" title="Kembali ke Portal" className={navItemClass(false)}>
-          <FaArrowLeft size={16} className="shrink-0 text-amber-500" />
-          <span className={`truncate text-amber-500 ${isCollapsed ? 'md:hidden' : ''}`}>
-            Portal SSO
-          </span>
-        </Link>
-      </div>
-    </div>
-
     {/* Menu UTAMA */}
     <div>
       {(!isCollapsed || window.innerWidth < 768) && (
@@ -78,8 +66,6 @@ export default function AppModule() {
       brand={BRAND}
       accent="blue"
       sidebar={{
-        navClassName: 'flex-1 flex flex-col px-3 py-4 space-y-6 overflow-y-auto custom-scrollbar',
-        toggleClassName: 'px-4 mt-auto mb-4',
         renderNav,
       }}
     >

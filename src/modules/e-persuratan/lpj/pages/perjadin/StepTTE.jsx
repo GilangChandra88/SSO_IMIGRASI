@@ -14,6 +14,7 @@ import { tanggalIso } from '@/utils/nilai';
 import { PEJABAT_KATEGORI } from '../../data/masterLpj';
 import { ATURAN_UNGGAHAN, pesanUnggah, simpanScanTte } from '../../services/unggahan';
 import Field from '../../ui/Field';
+import { PratinjauBerkas } from '../../components/LampiranViewer';
 import BannerEditFase from '../../components/BannerEditFase';
 import { BTN, FORM, NAVY, STATUS, T } from '@/utils/uiTokens';
 import { ANIM } from '@/utils/animasi';
@@ -220,6 +221,20 @@ export default function StepTTE({ ctx }) {
               </button>
             </p>
           )}
+          {/* Pratinjau scan yang sudah diunggah (gambar, atau PDF yang dirender per halaman) */}
+          {scan && !uploading && (
+            <div
+              key={scan.path}
+              className={`mt-3 rounded-xl border p-3 ${T.border} ${T.surface2} ${ANIM.muncul}`}
+            >
+              <div className={`mb-2 text-[11.5px] font-semibold ${T.ink2}`}>
+                Pratinjau scan Surat Perintah ber-TTE
+              </div>
+              <div className="max-h-[560px] overflow-y-auto overscroll-contain">
+                <PratinjauBerkas file={scan} />
+              </div>
+            </div>
+          )}
         </Field>
         <Field label="Nomor Surat Resmi" htmlFor="nomor-tte" required err={errors.nomorSurat}>
           <input
@@ -255,7 +270,7 @@ export default function StepTTE({ ctx }) {
 
       <div className="flex flex-wrap justify-end items-center gap-2 pb-6">
         <button type="button" className={BTN.ghost} onClick={backToDetail}>
-          <FaChevronLeft size={12} /> Kembali ke Detail LPJ
+          <FaChevronLeft size={12} /> Simpan &amp; Kembali ke Detail LPJ
         </button>
         <button
           type="button"

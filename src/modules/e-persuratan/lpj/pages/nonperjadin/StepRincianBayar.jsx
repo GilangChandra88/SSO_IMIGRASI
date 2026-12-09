@@ -213,7 +213,7 @@ export default function StepRincianBayar({ ctx }) {
         <div className="flex flex-wrap justify-end items-center gap-2 pb-8">
           {/* Menyimpan isian lalu kembali (sama dengan tautan "Kembali" di atas form) */}
           <button type="button" className={BTN.ghost} onClick={ctx.backToDetail}>
-            <FaChevronLeft size={12} /> Kembali ke Detail LPJ
+            <FaChevronLeft size={12} /> Simpan &amp; Kembali ke Detail LPJ
           </button>
           <button type="button" className={BTN.primaryDark} onClick={handleSelesai}>
             <FaCheck size={12} /> {sudahSelesai ? 'Simpan Perubahan' : 'Selesai'}

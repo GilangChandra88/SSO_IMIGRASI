@@ -24,6 +24,7 @@ import FotoBerkas from '../../components/FotoBerkas';
 import PegawaiPicker from '../../components/PegawaiPicker';
 import PegawaiCards from '../../components/PegawaiCards';
 import Field from '../../ui/Field';
+import TombolKamera from '../../components/TombolKamera';
 import { BTN, FORM, STATUS, T } from '@/utils/uiTokens';
 import { ANIM, hapusBaris } from '@/utils/animasi';
 
@@ -264,7 +265,7 @@ export default function StepLaporan({ ctx }) {
             ))}
           </div>
         )}
-        {fotoRoom > 0 ? (
+        {fotoRoom > 0 && (
           <label
             className={`block rounded-[10px] border-2 border-dashed text-center cursor-pointer ${
               fotos.length ? 'p-4' : 'p-[26px]'
@@ -299,6 +300,14 @@ export default function StepLaporan({ ctx }) {
               JPG atau PNG, diperkecil otomatis — bisa pilih beberapa sekaligus
             </div>
           </label>
+        )}
+        {fotoRoom > 0 ? (
+          <TombolKamera
+            lebar
+            label="Ambil Foto dengan Kamera"
+            disabled={uploading}
+            onFiles={handleFotoFiles}
+          />
         ) : (
           <p className={`text-[11.5px] ${T.inkMuted}`}>
             Sudah mencapai batas maksimal {MAKS_FOTO} foto.
@@ -310,7 +319,7 @@ export default function StepLaporan({ ctx }) {
       <div className="flex flex-wrap justify-end items-center gap-2 pb-6">
         {/* Isian sudah tersimpan otomatis; tombol ini menyimpan sisa perubahan lalu kembali */}
         <button type="button" className={BTN.ghost} onClick={ctx.backToDetail}>
-          <FaChevronLeft size={12} /> Kembali ke Detail LPJ
+          <FaChevronLeft size={12} /> Simpan &amp; Kembali ke Detail LPJ
         </button>
         <button
           type="button"

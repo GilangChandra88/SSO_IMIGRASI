@@ -12,7 +12,8 @@ import { ANIM } from '@/utils/animasi';
  * Props:
  *  - brand   : { code, title, subtitle, mobileTitle }
  *  - accent  : 'blue' | 'amber' | 'rose' (lihat utils/appAccents.js)
- *  - sidebar : { navClassName, toggleClassName, renderNav } (diteruskan ke <Sidebar />)
+ *  - sidebar : { navClassName?, renderNav } (diteruskan ke <Sidebar />; tautan Portal SSO, tema,
+ *              dan keluar akun sudah ada di bingkai Sidebar)
  *  - children: isi halaman (biasanya <Routes>)
  */
 export default function AppLayout({ brand, accent = 'blue', sidebar, children }) {

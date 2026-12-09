@@ -147,7 +147,7 @@ export default function StepCetakSPD({ ctx }) {
           onClick={backToDetail}
           className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-semibold text-white shadow-[0_2px_8px_rgba(15,32,64,.3)] ${NAVY.bg} ${NAVY.hoverBg}`}
         >
-          <FaChevronLeft size={12} /> Kembali ke Detail LPJ
+          <FaChevronLeft size={12} /> Simpan &amp; Kembali ke Detail LPJ
         </button>
       </div>
     </>

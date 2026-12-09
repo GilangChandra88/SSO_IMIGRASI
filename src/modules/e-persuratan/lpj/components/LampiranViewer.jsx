@@ -156,8 +156,11 @@ function GambarBerkas({ file, className }) {
   return <img src={url} alt={file.nama} className={className} />;
 }
 
-/** Pratinjau besar satu berkas: gambar utuh, atau halaman-halaman PDF yang dirender. */
-function PratinjauBerkas({ file }) {
+/**
+ * Pratinjau besar satu berkas: gambar utuh, atau halaman-halaman PDF yang dirender (tanpa iframe).
+ * Dipakai juga di form Upload SP ber-TTE untuk menampilkan scan yang sudah diunggah.
+ */
+export function PratinjauBerkas({ file }) {
   if (isGambar(file)) {
     return (
       <GambarBerkas

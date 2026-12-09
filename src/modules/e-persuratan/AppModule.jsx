@@ -7,7 +7,6 @@ import {
   FaEnvelope,
   FaFolderOpen,
   FaHistory,
-  FaArrowLeft,
   FaArchive,
   FaPrint,
   FaClipboardCheck,
@@ -43,18 +42,6 @@ export default function AppModule() {
 
   const renderNav = ({ isCollapsed, navItemClass, isActive, path }) => (
     <>
-      {/* Menu Portal SSO */}
-      <div>
-        <div className="space-y-1">
-          <Link to="/" title="Kembali ke Portal" className={navItemClass(false)}>
-            <FaArrowLeft size={16} className="shrink-0 text-amber-500" />
-            <span className={`truncate text-amber-500 ${isCollapsed ? 'md:hidden' : ''}`}>
-              Portal SSO
-            </span>
-          </Link>
-        </div>
-      </div>
-
       {/* Menu UTAMA */}
       <div>
         {(!isCollapsed || window.innerWidth < 768) && (
@@ -76,37 +63,7 @@ export default function AppModule() {
         </div>
       </div>
 
-      {/* Menu DATA */}
-      <div>
-        {(!isCollapsed || window.innerWidth < 768) && (
-          <p
-            className={`px-4 text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-widest ${isCollapsed ? 'md:hidden' : ''}`}
-          >
-            Data
-          </p>
-        )}
-        <div className="space-y-1">
-          <Link
-            to="/e-persuratan/persuratan"
-            title="Persuratan"
-            className={navItemClass(isActive('/e-persuratan/persuratan'))}
-          >
-            <FaEnvelope size={16} className="shrink-0" />
-            <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Persuratan</span>
-          </Link>
-          {/* Semua pegawai bisa meminta nomor surat; tab Hierarki & Pengaturan khusus Keuangan */}
-          <Link
-            to="/e-persuratan/nomor-surat-kanim"
-            title="Nomor Surat"
-            className={navItemClass(path === '/e-persuratan/nomor-surat-kanim')}
-          >
-            <FaFileAlt size={16} className="shrink-0" />
-            <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Nomor Surat</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Menu LPJ */}
+      {/* Menu LPJ (urutan menu: Utama → LPJ → Pengaturan → Pengembangan) */}
       <div>
         {(!isCollapsed || window.innerWidth < 768) && (
           <p
@@ -144,7 +101,70 @@ export default function AppModule() {
             <FaArchive size={16} className="shrink-0" />
             <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Arsip</span>
           </Link>
+        </div>
+      </div>
+
+      {/* Menu PENGATURAN: Persuratan & Nomor Surat untuk semua pegawai, MAK khusus Keuangan */}
+      <div>
+        {(!isCollapsed || window.innerWidth < 768) && (
+          <p
+            className={`px-4 text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-widest ${isCollapsed ? 'md:hidden' : ''}`}
+          >
+            Pengaturan
+          </p>
+        )}
+        <div className="space-y-1">
+          <Link
+            to="/e-persuratan/persuratan"
+            title="Persuratan"
+            className={navItemClass(isActive('/e-persuratan/persuratan'))}
+          >
+            <FaEnvelope size={16} className="shrink-0" />
+            <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Persuratan</span>
+          </Link>
+          {/* Semua pegawai bisa meminta nomor surat; tab Hierarki & Pengaturan khusus Keuangan */}
+          <Link
+            to="/e-persuratan/nomor-surat-kanim"
+            title="Nomor Surat"
+            className={navItemClass(path === '/e-persuratan/nomor-surat-kanim')}
+          >
+            <FaFileAlt size={16} className="shrink-0" />
+            <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Nomor Surat</span>
+          </Link>
           {(isSuperAdmin || isKeuangan) && (
+            <Link
+              to="/e-persuratan/mak-setup"
+              title="MAK Setup"
+              className={navItemClass(path === '/e-persuratan/mak-setup')}
+            >
+              <FaSitemap size={16} className="shrink-0" />
+              <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>MAK Setup</span>
+            </Link>
+          )}
+          {(isSuperAdmin || isKeuangan) && (
+            <Link
+              to="/e-persuratan/mak-history"
+              title="History MAK"
+              className={navItemClass(path === '/e-persuratan/mak-history')}
+            >
+              <FaHistory size={16} className="shrink-0" />
+              <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>History MAK</span>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* Menu PENGEMBANGAN (fitur yang masih dikembangkan) */}
+      {(isSuperAdmin || isKeuangan) && (
+        <div>
+          {(!isCollapsed || window.innerWidth < 768) && (
+            <p
+              className={`px-4 text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-widest ${isCollapsed ? 'md:hidden' : ''}`}
+            >
+              Pengembangan
+            </p>
+          )}
+          <div className="space-y-1">
             <Link
               to="/e-persuratan/scanner"
               title="Scanner"
@@ -153,41 +173,6 @@ export default function AppModule() {
               <FaPrint size={16} className="shrink-0" />
               <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Scanner</span>
             </Link>
-          )}
-        </div>
-      </div>
-
-      {/* Menu PENGATURAN */}
-      {(isSuperAdmin || isKeuangan) && (
-        <div>
-          {(!isCollapsed || window.innerWidth < 768) && (
-            <p
-              className={`px-4 text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-widest ${isCollapsed ? 'md:hidden' : ''}`}
-            >
-              Pengaturan
-            </p>
-          )}
-          <div className="space-y-1">
-            {(isSuperAdmin || isKeuangan) && (
-              <Link
-                to="/e-persuratan/mak-setup"
-                title="MAK Setup"
-                className={navItemClass(path === '/e-persuratan/mak-setup')}
-              >
-                <FaSitemap size={16} className="shrink-0" />
-                <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>MAK Setup</span>
-              </Link>
-            )}
-            {(isSuperAdmin || isKeuangan) && (
-              <Link
-                to="/e-persuratan/mak-history"
-                title="History MAK"
-                className={navItemClass(path === '/e-persuratan/mak-history')}
-              >
-                <FaHistory size={16} className="shrink-0" />
-                <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>History MAK</span>
-              </Link>
-            )}
           </div>
         </div>
       )}
@@ -199,8 +184,6 @@ export default function AppModule() {
       brand={BRAND}
       accent="blue"
       sidebar={{
-        navClassName: 'flex-1 flex flex-col px-3 py-4 space-y-6 overflow-y-auto custom-scrollbar',
-        toggleClassName: 'px-4 mt-auto mb-4',
         renderNav,
       }}
     >

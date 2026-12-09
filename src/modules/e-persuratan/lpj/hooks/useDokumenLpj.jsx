@@ -3,7 +3,7 @@ import SuratPreviewModal from '@/components/SuratPreview/SuratPreviewModal';
 import { usePejabat } from '@/context/usePejabat';
 import { useDipa } from '../../useDipa';
 import { resolveDokumen, tanggalPejabat } from '../utils/dokumenLpj';
-import { cetakPdf, pdfGabungan, siapkanPdf } from '../utils/cetakPdf';
+import { cetakBlob, cetakPdf, pdfGabungan, siapkanPdf } from '../utils/cetakPdf';
 import DocPreviewPopup from '../ui/DocPreviewPopup';
 import LampiranViewer from '../components/LampiranViewer';
 import PdfGabunganModal from '../components/PdfGabunganModal';
@@ -13,6 +13,8 @@ import PdfGabunganModal from '../components/PdfGabunganModal';
  * - Dokumen dengan template PDF → pratinjau PDF / cetak di tab baru.
  * - Lampiran unggahan → penampil berkas.
  * - Belum ada template → pratinjau placeholder (seperti purwarupa).
+ * - `cetakLangsung(item)` → langsung membuka menu cetak browser (tanpa popup/tab baru); `mencetak`
+ *   = key dokumen yang sedang disiapkan (untuk tanda memuat di tombolnya).
  * - `cetakSemua(items, label)` → dokumen ber-template PDF & berkas unggahan digabung jadi satu
  *   PDF dan ditampilkan di popup (Cetak / Unduh).
  * `mak` & `verifikasi` (opsional) mengisi Lembar Verifikasi (POK/Sisa, centang dokumen, koreksi
@@ -23,6 +25,7 @@ import PdfGabunganModal from '../components/PdfGabunganModal';
  */
 export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
   const [preview, setPreview] = useState(null);
+  const [mencetak, setMencetak] = useState(null);
   const urutGabungan = useRef(0); // abaikan hasil penyusunan yang popupnya sudah ditutup
   // Halaman ini untuk melihat/mencetak dokumen: unduh pembuat PDF diam-diam sesudah halaman tampil,
   // supaya klik Lihat/Cetak pertama tidak menunggu (docs/rencana-percepatan.md Tahap 3)
@@ -56,6 +59,30 @@ export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
       await cetakPdf(r);
     } catch {
       showToast?.('Gagal menyiapkan dokumen untuk dicetak.', 'error');
+    }
+  };
+
+  /**
+   * Print: susun PDF dokumen (template atau berkas unggahan) lalu langsung buka menu cetak
+   * browser lewat bingkai tersembunyi. Dokumen tanpa template tetap dibuka di pratinjau.
+   */
+  const cetakLangsung = async (item) => {
+    const r = resolveDokumen(pack, item, konteks);
+    if (r.kind !== 'pdf' && !(r.kind === 'files' && r.files.length > 0)) {
+      setPreview(r);
+      return;
+    }
+    setMencetak(item.key);
+    try {
+      const { blob } = await pdfGabungan([r]);
+      await cetakBlob(blob);
+    } catch {
+      showToast?.(
+        'Gagal membuka menu cetak. Buka lewat tombol Lihat lalu cetak dari sana.',
+        'error',
+      );
+    } finally {
+      setMencetak(null);
     }
   };
 
@@ -120,5 +147,5 @@ export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
     modal = <DocPreviewPopup label={preview.label} onClose={close} />;
   }
 
-  return { lihat, cetak, cetakSemua, modal, konteks };
+  return { lihat, cetak, cetakLangsung, mencetak, cetakSemua, modal, konteks };
 }
