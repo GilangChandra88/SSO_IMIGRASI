@@ -386,7 +386,12 @@ export default function DaftarVerifikasi() {
                     </span>
                   </td>
                   <td
-                    className={`${TD} max-md:pt-3 max-md:pl-3 max-md:border-t max-md:border-dashed max-md:flex max-md:items-center max-md:justify-end ${T.border} ${draft ? 'md:min-w-[210px]' : 'text-right'}`}
+                    // Ponsel: pil fase (Draft) yang panjang turun ke baris sendiri agar tidak menimpa Nominal
+                    className={`${TD} max-md:flex max-md:items-center ${T.border} ${
+                      draft
+                        ? 'md:min-w-[210px] max-md:col-span-2'
+                        : 'text-right max-md:pt-3 max-md:pl-3 max-md:border-t max-md:border-dashed max-md:justify-end'
+                    }`}
                   >
                     {draft ? (
                       <span
@@ -398,9 +403,9 @@ export default function DaftarVerifikasi() {
                               `Fase ${s.stage.num} ${s.stage.label}: ${s.raw === 'selesai' ? 'Selesai' : s.locked ? 'Terkunci' : 'Berjalan'}`,
                           )
                           .join('\n')}
-                        className={`inline-flex max-w-full px-[13px] py-1.5 rounded-full border text-[10.5px] font-bold tracking-[.04em] uppercase whitespace-nowrap ${T.surface2} ${T.border} ${T.ink2}`}
+                        className={`inline-flex max-w-full px-[13px] py-1.5 rounded-xl md:rounded-full border text-[10.5px] font-bold tracking-[.04em] uppercase md:whitespace-nowrap ${T.surface2} ${T.border} ${T.ink2}`}
                       >
-                        <span className="min-w-0 truncate">{fase.teks}</span>
+                        <span className="min-w-0 md:truncate">{fase.teks}</span>
                       </span>
                     ) : (
                       <button

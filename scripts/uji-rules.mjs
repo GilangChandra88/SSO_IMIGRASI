@@ -40,6 +40,8 @@ const U = {
   kop: akun('uKOP', ['koperasi'], 'pKOP'),
   pg: akun('uPG', [], 'pPG'),
   pg2: akun('uPG2', [], 'pPG2'),
+  rekan: akun('uREKAN', [], 'pREKAN'), // satu bagian (unitA) dengan pembuat berkas BB
+  lainBagian: akun('uLB', [], 'pLB'), // bagian lain (unitB)
   tanpaKlaim: token('uX'),
   anonim: token('uAN', { aktif: true, peran: [], pegawaiId: 'pAN' }, 'anonymous'),
   owner: 'owner',
@@ -184,6 +186,14 @@ await buat(
   AUDIT,
 );
 await buat(U.owner, 'pegawai_ringkas/pPG2', { nama: 'Siti Contoh', aktif: true });
+// Akun uPG (pembuat berkas uji) di bagian unitA: saat Emulator Functions ikut berjalan, pemicu
+// diBerkasDitulis menghitung bagianIds berkas dari sini (tanpa ini bagianIds jadi kosong)
+await buat(U.owner, 'pegawai_ringkas/pPembuat', {
+  nama: 'Budi Contoh',
+  authUid: 'uPG',
+  aktif: true,
+  bagianId: 'unitA',
+});
 const berkasDasar = (anggota) => ({
   skema: 1,
   jenis: 'perjadin',
@@ -247,6 +257,24 @@ await buat(U.owner, 'lpj_berkas/BARSIP/keuangan/status', {
 });
 await buat(U.owner, 'lpj_ringkas/B1', { anggotaUids: ['uPG'], tahunAnggaran: TAHUN });
 await buat(U.owner, 'lpj_ringkas/BX', { anggotaUids: ['uLAIN'], tahunAnggaran: TAHUN });
+// Berkas satu bagian (keputusan 2026-12-09): rekan satu subbagian/seksi hanya melihat
+await buat(U.owner, 'pegawai_ringkas/pREKAN', {
+  nama: 'Rekan Contoh',
+  aktif: true,
+  bagianId: 'unitA',
+});
+await buat(U.owner, 'pegawai_ringkas/pLB', { nama: 'Lain Contoh', aktif: true, bagianId: 'unitB' });
+await buat(
+  U.owner,
+  'lpj_berkas/BB',
+  { ...berkasDasar(['uPG']), versi: 1, bagianIds: ['unitA'], sp: { terkunci: false } },
+  AUDIT,
+);
+await buat(U.owner, 'lpj_ringkas/BB', {
+  anggotaUids: ['uPG'],
+  bagianIds: ['unitA'],
+  tahunAnggaran: TAHUN,
+});
 const drppDasar = {
   tahunAnggaran: TAHUN,
   tanggal: `${TAHUN}-10-30`,
@@ -2719,6 +2747,70 @@ await cek(
   'Super Admin mengubah ambang langsung',
   false,
   tulisUlang(U.sa, 'sistem_pengaturan/logdev', { ambang: { hariMundur: 99 } }),
+);
+
+// ── LPJ satu subbagian/seksi: rekan hanya melihat ─────────────────────────
+await cek('rekan satu bagian membaca ringkas berkas', true, ambil(U.rekan, 'lpj_ringkas/BB'));
+await cek(
+  'rekan satu bagian mendaftar ringkas bagiannya',
+  true,
+  daftar(U.rekan, 'lpj_ringkas', { limit: 50, filter: ['bagianIds', 'ARRAY_CONTAINS', 'unitA'] }),
+);
+await cek(
+  'mendaftar ringkas bagian lain',
+  false,
+  daftar(U.lainBagian, 'lpj_ringkas', {
+    limit: 50,
+    filter: ['bagianIds', 'ARRAY_CONTAINS', 'unitA'],
+  }),
+);
+await cek('rekan satu bagian membaca berkas lengkap', true, ambil(U.rekan, 'lpj_berkas/BB'));
+await cek('pegawai bagian lain membaca berkas', false, ambil(U.lainBagian, 'lpj_berkas/BB'));
+await cek(
+  'pegawai tanpa bagian (tingkat kantor) membaca berkas',
+  false,
+  ambil(U.pg2, 'lpj_berkas/BB'),
+);
+await cek(
+  'rekan satu bagian mengedit berkas',
+  false,
+  ubah(U.rekan, 'lpj_berkas/BB', { uraian: 'diubah rekan', versi: 2, diubahOleh: 'uREKAN' }, [
+    'diubahPada',
+  ]),
+);
+await cek(
+  'anggota menulis bagianIds sendiri (khusus Function)',
+  false,
+  ubah(U.pg, 'lpj_berkas/BB', { bagianIds: ['unitB'], versi: 2, diubahOleh: 'uPG' }, [
+    'diubahPada',
+  ]),
+);
+await cek(
+  'anggota tetap bisa mengedit berkas',
+  true,
+  ubah(U.pg, 'lpj_berkas/BB', { uraian: 'Perjalanan dinas diubah', versi: 2, diubahOleh: 'uPG' }, [
+    'diubahPada',
+  ]),
+);
+await cek(
+  'owner menaruh foto laporan berkas BB',
+  true,
+  unggah(U.owner, 'lpj/BB/laporan/1767225600009-foto.jpg', 'image/jpeg'),
+);
+await cek(
+  'rekan satu bagian membuka foto berkas',
+  true,
+  unduh(U.rekan, 'lpj/BB/laporan/1767225600009-foto.jpg'),
+);
+await cek(
+  'pegawai bagian lain membuka foto berkas',
+  false,
+  unduh(U.lainBagian, 'lpj/BB/laporan/1767225600009-foto.jpg'),
+);
+await cek(
+  'rekan satu bagian mengunggah ke berkas',
+  false,
+  unggah(U.rekan, 'lpj/BB/laporan/1767225600010-foto.jpg', 'image/jpeg'),
 );
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);

@@ -485,6 +485,17 @@ service cloud.firestore {
     function jalurKeuangan(id) { return /databases/$(database)/documents/lpj_berkas/$(id)/keuangan/status; }
     function anggotaDari(d) { return masuk() && uid() in d.anggotaUids; }
     function anggotaBerkas(id) { return anggotaDari(get(jalurBerkas(id)).data); }
+    // Rekan satu subbagian/seksi (bagianIds = bagian pembuat + pelaksana, ditulis Function) boleh
+    // MELIHAT berkas; mengedit tetap hanya anggota (keputusan pemilik 2026-12-09). Pegawai tingkat
+    // kantor tidak punya bagian (''), jadi hanya melihat berkasnya sendiri.
+    function bagianSaya() {
+      return get(/databases/$(database)/documents/pegawai_ringkas/$(request.auth.token.pegawaiId))
+        .data.get('bagianId', '');
+    }
+    function sebagianDari(d) {
+      return masuk() && bagianSaya() != '' && bagianSaya() in d.get('bagianIds', []);
+    }
+    function sebagianBerkas(id) { return sebagianDari(get(jalurBerkas(id)).data); }
     // Berkas dihapus lunak (Function hapusBerkas): hanya bisa dibaca & dipulihkan lewat Function.
     function berkasTerhapus(id) { return get(jalurBerkas(id)).data.get('dihapus', null) != null; }
 
@@ -492,7 +503,7 @@ service cloud.firestore {
     function bagianNonPerjadin() { return ['spby', 'lampiran']; }
     function kunciBerkasFn() {
       return ['anggotaUids', 'tahap', 'status', 'nomorLpj', 'nomorLpjPada', 'realisasiTercatat',
-              'dihapus'];
+              'dihapus', 'bagianIds'];
     }
     function kunciBerkasKlien(jenis) {
       return ['skema', 'jenis', 'uraian', 'tahunAnggaran', 'versi', 'dicetak']
@@ -603,7 +614,7 @@ service cloud.firestore {
     }
 
     match /lpj_berkas/{id} {
-      allow get: if keuangan() || anggotaDari(lama());
+      allow get: if keuangan() || anggotaDari(lama()) || sebagianDari(lama());
       allow list: if false; // daftar memakai lpj_ringkas
       allow create: if masuk()
         && hanya(kunciBerkasKlien(baru().jenis).concat(['anggotaUids']))
@@ -619,7 +630,7 @@ service cloud.firestore {
 
       // Bagian Keuangan: Verifikasi → SAKTI → Transfer → Arsip, berurutan.
       match /keuangan/{dok} {
-        allow get: if keuangan() || anggotaBerkas(id);
+        allow get: if keuangan() || anggotaBerkas(id) || sebagianBerkas(id);
         allow list: if false;
         allow create: if keuangan() && dok == 'status'
           && get(jalurBerkas(id)).data.get('nomorLpj', null) != null && !berkasTerhapus(id)
@@ -635,8 +646,8 @@ service cloud.firestore {
 
       // Bukti pengeluaran: boleh ditambah setelah berkas final, selama verifikasi belum selesai.
       match /bukti/{b} {
-        allow get: if keuangan() || anggotaBerkas(id);
-        allow list: if (keuangan() || anggotaBerkas(id)) && batasDaftar(200);
+        allow get: if keuangan() || anggotaBerkas(id) || sebagianBerkas(id);
+        allow list: if (keuangan() || anggotaBerkas(id) || sebagianBerkas(id)) && batasDaftar(200);
         allow create: if (anggotaBerkas(id) || keuangan()) && verifikasiBelumSelesai(id)
           && !berkasTerhapus(id)
           && hanya(['pelaksanaId', 'label', 'berkas', 'dibuatPada', 'dibuatOleh'])
@@ -651,8 +662,8 @@ service cloud.firestore {
       }
 
       match /riwayat/{r} {
-        allow get: if keuangan() || anggotaBerkas(id);
-        allow list: if (keuangan() || anggotaBerkas(id)) && batasDaftar(100);
+        allow get: if keuangan() || anggotaBerkas(id) || sebagianBerkas(id);
+        allow list: if (keuangan() || anggotaBerkas(id) || sebagianBerkas(id)) && batasDaftar(100);
         allow write: if false; // ditulis Function
       }
     }
@@ -685,8 +696,11 @@ service cloud.firestore {
     }
 
     match /lpj_ringkas/{id} {
-      allow get: if keuangan() || anggotaDari(lama());
-      allow list: if (keuangan() || (masuk() && uid() in resource.data.anggotaUids)) && batasDaftar(50);
+      allow get: if keuangan() || anggotaDari(lama()) || sebagianDari(lama());
+      // Daftar: berkas yang diikuti (array-contains uid) atau berkas satu bagian (array-contains bagian)
+      allow list: if (keuangan() || (masuk() && uid() in resource.data.anggotaUids)
+          || (masuk() && bagianSaya() != '' && bagianSaya() in resource.data.bagianIds))
+        && batasDaftar(50);
       allow write: if false;
     }
 
