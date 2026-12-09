@@ -25,6 +25,15 @@ service firebase.storage {
 
     function berkas(id) { return firestore.get(/databases/(default)/documents/lpj_berkas/$(id)).data; }
     function anggota(id) { return masuk() && request.auth.uid in berkas(id).anggotaUids; }
+    // Rekan satu subbagian/seksi boleh MELIHAT berkas unggahan (sama dengan firestore.rules
+    // sebagianDari); unggah & hapus tetap hanya anggota/Keuangan.
+    function bagianSaya() {
+      return firestore.get(/databases/(default)/documents/pegawai_ringkas/$(request.auth.token.pegawaiId))
+        .data.get('bagianId', '');
+    }
+    function sebagian(id) {
+      return masuk() && bagianSaya() != '' && bagianSaya() in berkas(id).get('bagianIds', []);
+    }
     function terkunci(d, b) { return d.get(b, {}).get('terkunci', false) == true; }
     // Fase terbuka untuk unggahan: fase sebelumnya sudah terkunci, dan fase ini belum selesai ATAU
     // sudah selesai tetapi berkas belum diarsip (fase selesai boleh diedit, keputusan 2026-11-25).
@@ -50,7 +59,7 @@ service firebase.storage {
 
     // Scan Surat Perintah ber-TTE: diunggah anggota selama tahap TTE belum terkunci.
     match /lpj/{berkasId}/tte/{nama} {
-      allow get: if keuangan() || anggota(berkasId);
+      allow get: if keuangan() || anggota(berkasId) || sebagian(berkasId);
       allow create: if (anggota(berkasId) || keuangan()) && faseAktif(berkasId, 'tte', 'sp')
         && unggahSah(nama) && gambarAtauPdf() && maksKB(5120);
       allow delete: if (anggota(berkasId) || keuangan()) && faseAktif(berkasId, 'tte', 'sp');
@@ -58,7 +67,7 @@ service firebase.storage {
 
     // Foto Laporan Kegiatan: gambar ≤ 300 KB (dikompres di browser).
     match /lpj/{berkasId}/laporan/{nama} {
-      allow get: if keuangan() || anggota(berkasId);
+      allow get: if keuangan() || anggota(berkasId) || sebagian(berkasId);
       allow create: if (anggota(berkasId) || keuangan()) && faseAktif(berkasId, 'laporan', 'lpj')
         && unggahSah(nama) && gambar() && maksKB(300);
       allow delete: if (anggota(berkasId) || keuangan()) && faseAktif(berkasId, 'laporan', 'lpj');
@@ -66,7 +75,7 @@ service firebase.storage {
 
     // Lampiran Non-Perjadin: foto bukti/produk & nota pembayaran, gambar ≤ 1 MB.
     match /lpj/{berkasId}/lampiran/{jenis}/{nama} {
-      allow get: if keuangan() || anggota(berkasId);
+      allow get: if keuangan() || anggota(berkasId) || sebagian(berkasId);
       allow create: if (anggota(berkasId) || keuangan()) && jenis in ['foto', 'nota'] && faseAktif(berkasId, 'lampiran', 'spby')
         && unggahSah(nama) && gambar() && maksKB(1024);
       allow delete: if (anggota(berkasId) || keuangan()) && faseAktif(berkasId, 'lampiran', 'spby');
@@ -74,7 +83,7 @@ service firebase.storage {
 
     // Bukti pengeluaran per pelaksana: boleh setelah berkas final, selama verifikasi belum selesai.
     match /lpj/{berkasId}/bukti/{pegawaiId}/{nama} {
-      allow get: if keuangan() || anggota(berkasId);
+      allow get: if keuangan() || anggota(berkasId) || sebagian(berkasId);
       allow create: if (anggota(berkasId) || keuangan()) && !tahapSelesai(berkasId, 'verifikasi')
         && unggahSah(nama) && gambarAtauPdf() && maksKB(5120);
       allow delete: if (anggota(berkasId) && !tahapSelesai(berkasId, 'verifikasi')) || keuangan();
@@ -82,7 +91,7 @@ service firebase.storage {
 
     // Berkas Keuangan: kwitansi SAKTI, bukti transfer, scan arsip. Hanya Keuangan.
     match /lpj/{berkasId}/keuangan/{tahap}/{nama} {
-      allow get: if keuangan() || anggota(berkasId);
+      allow get: if keuangan() || anggota(berkasId) || sebagian(berkasId);
       allow create: if keuangan() && tahap in ['sakti', 'transfer', 'arsip']
         && !tahapSelesai(berkasId, 'arsip')
         && unggahSah(nama) && gambarAtauPdf() && maksKB(10240);

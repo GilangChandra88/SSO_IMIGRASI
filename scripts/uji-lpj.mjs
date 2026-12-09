@@ -175,11 +175,13 @@ await tulis('owner', 'pegawai_ringkas/pPG', {
   nama: 'Budi Contoh',
   authUid: AKUN.pg.uid,
   aktif: true,
+  bagianId: 'unitA',
 });
 await tulis('owner', 'pegawai_ringkas/pPL', {
   nama: 'Siti Contoh',
   authUid: AKUN.pl.uid,
   aktif: true,
+  bagianId: 'unitB',
 });
 const node = (tingkat, indukId, extra = {}) => ({
   tahunAnggaran: T,
@@ -248,6 +250,12 @@ cek(
   JSON.stringify(ringkas0),
 );
 cek('pelaksana kini bisa membaca berkas (rules)', !!(await baca(T0.pl, `lpj_berkas/${B}`)));
+cek(
+  'bagianIds = bagian pembuat + bagian pelaksana (berkas & ringkas)',
+  JSON.stringify(anggota?.bagianIds) === JSON.stringify(['unitA', 'unitB']) &&
+    JSON.stringify(ringkas0?.bagianIds) === JSON.stringify(['unitA', 'unitB']),
+  JSON.stringify({ berkas: anggota?.bagianIds, ringkas: ringkas0?.bagianIds }),
+);
 cek('pegawai lain tetap tidak bisa membaca berkas', !(await baca(T0.lain, `lpj_berkas/${B}`)));
 
 let versi = 1;

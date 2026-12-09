@@ -289,6 +289,24 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "lpj_ringkas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "bagianIds",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "tahunAnggaran",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "dibuatPada",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

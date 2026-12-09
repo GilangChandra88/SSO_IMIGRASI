@@ -22,6 +22,7 @@ const {
 } = require('./umum');
 const { callable } = require('./jejak');
 const { ubahRekap } = require('./rekap');
+const { bagianUnik } = require('./bagian');
 const { perjadin, transaksiDari, totalVerifikasiDari, masukDrppDari } = require('./hitungBerkas');
 
 const SUB = { keuangan: 'keuangan', riwayat: 'riwayat', bukti: 'bukti' };
@@ -71,7 +72,12 @@ function progresDari(d) {
   return { selesai: daftar.filter((b) => terkunci(d, b)).length, total: daftar.length };
 }
 
-/** Akun yang boleh membuka berkas: pembuat + pelaksana yang punya akun (dari pegawai_ringkas). */
+/**
+ * Akun yang boleh membuka & mengedit berkas (pembuat + pelaksana yang punya akun), dan bagian
+ * (subbagian/seksi) pembuat + setiap pelaksana: rekan satu bagian boleh MELIHAT berkas itu.
+ * Semua dari pegawai_ringkas (bagianId ditulis diPegawaiDitulis).
+ * @returns {Promise<{ anggotaUids: string[], bagianIds: string[] }>}
+ */
 async function anggotaDari(d) {
   const ids = [
     ...new Set(
@@ -81,9 +87,21 @@ async function anggotaDari(d) {
     ),
   ];
   const refs = ids.slice(0, 100).map((id) => db.collection(KOLEKSI.pegawaiRingkas).doc(id));
-  const snaps = refs.length ? await db.getAll(...refs) : [];
+  const [snaps, pembuat] = await Promise.all([
+    refs.length ? db.getAll(...refs) : [],
+    d.dibuatOleh
+      ? db.collection(KOLEKSI.pegawaiRingkas).where('authUid', '==', d.dibuatOleh).limit(1).get()
+      : null,
+  ]);
   const uids = snaps.map((s) => (s.exists ? s.get('authUid') : '')).filter(Boolean);
-  return [...new Set([d.dibuatOleh, ...uids].filter(Boolean))];
+  const bagianPembuat = pembuat && !pembuat.empty ? pembuat.docs[0].get('bagianId') || '' : '';
+  return {
+    anggotaUids: [...new Set([d.dibuatOleh, ...uids].filter(Boolean))],
+    bagianIds: bagianUnik([
+      bagianPembuat,
+      ...snaps.map((s) => (s.exists ? s.get('bagianId') : '')),
+    ]),
+  };
 }
 
 async function namaAkun(uid) {
@@ -99,13 +117,18 @@ const samaDaftar = (a = [], b = []) => a.length === b.length && a.every((x, i) =
  * dokumen berkas hanya bila ada yang berubah, sehingga pemicu berhenti di putaran kedua.
  */
 async function segarkanBerkas(id, d, k, riwayatBaru = [], oleh = '') {
-  const anggotaUids = await anggotaDari(d);
+  const { anggotaUids, bagianIds } = await anggotaDari(d);
   const tahap = tahapDari(d, k);
   const status = statusDari(d);
   const batch = db.batch();
 
-  if (!samaDaftar(d.anggotaUids, anggotaUids) || d.tahap !== tahap || d.status !== status) {
-    batch.update(berkasRef(id), { anggotaUids, tahap, status });
+  if (
+    !samaDaftar(d.anggotaUids, anggotaUids) ||
+    !samaDaftar(d.bagianIds, bagianIds) ||
+    d.tahap !== tahap ||
+    d.status !== status
+  ) {
+    batch.update(berkasRef(id), { anggotaUids, bagianIds, tahap, status });
   }
 
   let aktivitasTerakhir = null;
@@ -141,6 +164,7 @@ async function segarkanBerkas(id, d, k, riwayatBaru = [], oleh = '') {
       total: transaksiDari(d).reduce((s, t) => s + (Number.isInteger(t?.jumlah) ? t.jumlah : 0), 0),
       pelaksana,
       anggotaUids,
+      bagianIds,
       progres: progresDari(d),
       adaIsian: (Number(d.versi) || 0) > 1, // pernah disunting sejak dibuat (Baru vs Draft)
       keuangan: {
@@ -195,7 +219,7 @@ function riwayatBerkas(sebelum, sesudah) {
 
 /**
  * Sidik isi berkas yang memengaruhi ringkasan & anggota. Field turunan tulisan Function sendiri
- * (anggotaUids, tahap, status) sengaja tidak ikut, sehingga putaran kedua pemicu berhenti.
+ * (anggotaUids, bagianIds, tahap, status) sengaja tidak ikut, sehingga putaran kedua pemicu berhenti.
  */
 const sidikRingkas = (d) =>
   JSON.stringify([

@@ -199,8 +199,9 @@ export default function PackDetail({ packId }) {
 
       {/* Kartu judul */}
       <div data-bertahap className={`${NAVY.gradient} rounded-[14px] px-5 sm:px-6 py-5 mb-5`}>
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
+        {/* Ponsel: persentase turun ke bawah judul agar judul memakai lebar penuh */}
+        <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="min-w-0 flex-1 max-sm:basis-full">
             <div className="flex flex-wrap items-center gap-2 mb-2.5">
               <span
                 className={`text-[11.5px] font-bold px-2.5 py-[3px] rounded-[20px] bg-white/15 border border-white/20 ${nomor ? 'text-white' : 'text-white/70 italic'}`}
@@ -237,11 +238,11 @@ export default function PackDetail({ packId }) {
               </button>
             </div>
           </div>
-          <div className="text-right shrink-0">
+          <div className="shrink-0 sm:text-right max-sm:flex max-sm:items-baseline max-sm:gap-2">
             <div className={`${FONT.head} text-[26px] font-extrabold text-white leading-none`}>
               <AngkaBerjalan nilai={overall.pct} format={persen} />
             </div>
-            <div className="text-[11.5px] text-white/65 font-semibold mt-1 whitespace-nowrap">
+            <div className="text-[11.5px] text-white/65 font-semibold sm:mt-1 whitespace-nowrap">
               {overall.done}/{overall.total} dokumen selesai
             </div>
           </div>
@@ -574,10 +575,10 @@ function TombolDokumen({ item, onLihat, bisaPrint = true, onSiapkan }) {
   const { cetak, mencetak } = useContext(AksiCetak);
   const sibuk = mencetak === item.key;
   return (
-    <div className="flex gap-2 shrink-0">
+    <div className="flex gap-2 w-full sm:w-auto sm:shrink-0">
       <button
         type="button"
-        className={`${BTN.sm} w-[88px] justify-center`}
+        className={`${BTN.sm} flex-1 sm:flex-none sm:w-[88px] justify-center`}
         onClick={() => onLihat(item)}
         onPointerEnter={onSiapkan}
         onFocus={onSiapkan}
@@ -587,7 +588,7 @@ function TombolDokumen({ item, onLihat, bisaPrint = true, onSiapkan }) {
       {bisaPrint && cetak && (
         <button
           type="button"
-          className={`${BTN.sm} w-[88px] justify-center`}
+          className={`${BTN.sm} flex-1 sm:flex-none sm:w-[88px] justify-center`}
           title="Langsung buka menu cetak"
           disabled={mencetak !== null}
           onClick={() => cetak(item)}
@@ -632,7 +633,7 @@ function SingleCard({ doc, status, onLihat, onSiapkan, bisaEdit }) {
   return (
     <div
       data-bertahap
-      className={`flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-[13px] border-t ${T.border}`}
+      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 px-4 sm:px-5 py-[13px] border-t ${T.border}`}
     >
       <div className="flex items-center gap-2.5 flex-1 min-w-0">
         <DocIcon key={status} status={status} />
@@ -666,7 +667,7 @@ function GroupCard({ pack, stage, group, status, onLihat, bisaEdit }) {
     <div>
       <div
         data-bertahap
-        className={`flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-[13px] border-t ${T.border}`}
+        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 px-4 sm:px-5 py-[13px] border-t ${T.border}`}
       >
         <div className="flex items-center gap-2.5 flex-1 min-w-0">
           <DocIcon key={status} status={status} />
@@ -712,7 +713,7 @@ function BarisDokumen({ status, code, label, aksi }) {
   return (
     <div
       data-bertahap
-      className={`flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-[13px] border-t ${T.border}`}
+      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 px-4 sm:px-5 py-[13px] border-t ${T.border}`}
     >
       <div className="flex items-center gap-2.5 flex-1 min-w-0">
         <DocIcon key={status} status={status} />
@@ -806,11 +807,11 @@ function BarisSub({ item, done, onLihat, nama, dalam }) {
   return (
     <div
       data-bertahap
-      className={`flex items-center justify-between gap-2.5 border-t ${T.border} ${
+      className={`flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 border-t ${T.border} ${
         dalam ? 'py-2 pl-10 sm:pl-[78px] pr-4 sm:pr-5' : 'py-[9px] pl-6 sm:pl-[52px] pr-4 sm:pr-5'
       }`}
     >
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-2 flex-1 min-w-0">
         {/* Ikon dokumen (status cukup dari tombol Lihat / "Belum tersedia"); biru tua bila sudah jadi */}
         <FaRegFileAlt
           key={done ? 'ya' : 'belum'}

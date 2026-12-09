@@ -209,7 +209,8 @@ function IsiProgres({ pack, keuangan, tahap, showToast }) {
             data-bertahap
             className={`flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-[13px] border-t ${T.border}`}
           >
-            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+            {/* Lebar dasar 220px: di layar sempit tombol/nomor turun ke baris sendiri, tidak memepet teks */}
+            <div className="flex items-center gap-2.5 grow basis-[220px] min-w-0">
               <IkonTahap key={status} status={status} />
               <span className={KODE}>{t.kode}</span>
               <div className="flex-1 min-w-0">
@@ -217,7 +218,7 @@ function IsiProgres({ pack, keuangan, tahap, showToast }) {
                 <div className={`text-[11px] mt-px ${T.inkMuted}`}>{t.ket}</div>
               </div>
             </div>
-            {aksi}
+            {aksi && <div className="ml-auto shrink-0 max-w-full">{aksi}</div>}
           </div>
         );
       })}

@@ -55,8 +55,21 @@ export const kueriRiwayat = (id) =>
  *   mencantumkan `uid`. tahap = saring satu tahap (mis. 'selesai' untuk Arsip pelaksana) atau
  *   beberapa tahap (array, `in`). setelah = `dibuatPada` baris terakhir.
  */
-export function kueriRingkas({ uid, semua = false, tahunAnggaran, tahap = '', setelah = null }) {
-  const syarat = semua ? [] : [where('anggotaUids', 'array-contains', uid)];
+export function kueriRingkas({
+  uid,
+  semua = false,
+  tahunAnggaran,
+  tahap = '',
+  bagianId = '',
+  setelah = null,
+}) {
+  // semua = Keuangan/Super Admin; bagianId = berkas rekan satu subbagian/seksi (rules sebagianDari);
+  // selain itu berkas yang mencantumkan pengguna
+  const syarat = semua
+    ? []
+    : bagianId
+      ? [where('bagianIds', 'array-contains', bagianId)]
+      : [where('anggotaUids', 'array-contains', uid)];
   syarat.push(where('tahunAnggaran', '==', tahunAnggaran));
   if (Array.isArray(tahap)) syarat.push(where('tahap', 'in', tahap));
   else if (tahap) syarat.push(where('tahap', '==', tahap));

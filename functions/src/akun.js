@@ -22,6 +22,7 @@ const {
   catatLog,
 } = require('./umum');
 const { callable } = require('./jejak');
+const { bagianDariUnit } = require('./bagian');
 
 const idSah = (v) => idSahUmum(v, 'ID pegawai');
 
@@ -345,6 +346,8 @@ exports.diPegawaiDitulis = onDocumentWritten(`${KOLEKSI.pegawai}/{pegawaiId}`, a
   }
   const d = sesudah.data();
   const ultahMd = /^\d{4}-\d{2}-\d{2}$/.test(d.tanggalLahir || '') ? d.tanggalLahir.slice(5) : '';
+  // Subbagian/seksi pegawai: rekan satu bagian boleh melihat berkas LPJ satu sama lain
+  const bagianId = await bagianDariUnit(d.unitId);
   const batch = db.batch();
   if ((d.ultahMd || '') !== ultahMd) batch.update(sesudah.ref, { ultahMd });
   batch.set(ringkasRef, {
@@ -356,6 +359,7 @@ exports.diPegawaiDitulis = onDocumentWritten(`${KOLEKSI.pegawai}/{pegawaiId}`, a
     golongan: d.golongan || '',
     jabatanNama: d.jabatanNama || '',
     unitId: d.unitId || '',
+    bagianId,
     seksi: d.seksi || '',
     authUid: d.authUid || '',
     aktif: d.aktif !== false,

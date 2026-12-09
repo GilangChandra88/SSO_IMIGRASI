@@ -9,6 +9,7 @@ import {
   FaChevronDown,
   FaFilter,
   FaPlus,
+  FaRegEye,
   FaRegTrashAlt,
   FaSearch,
   FaTrashRestore,
@@ -16,6 +17,7 @@ import {
 import { useDaftarBerkas } from '../hooks/useBerkas';
 import { hapusBerkas as hapusBerkasServer, pulihkanBerkas } from '../services/berkasDb';
 import { useLpjUser } from '../hooks/useLpjUser';
+import { usePegawaiRingkas } from '@/context/usePegawaiRingkas';
 import {
   isPerjadin,
   canDeletePack,
@@ -42,7 +44,9 @@ import { FONT, LAYOUT, STATUS, T } from '@/utils/uiTokens';
 import { daftarTahun } from '../../tahunAnggaran';
 
 const FILTER_LABEL = { all: 'Filter', baru: 'Baru', draft: 'Draft', selesai: 'Selesai' };
-const GRID = 'grid grid-cols-[130px_160px_minmax(0,1fr)_120px_140px_52px]';
+// Layar md ke atas: tabel 6 kolom. Ponsel: kartu 3 kolom (ID · tahap · aksi / uraian / pelaksana · nominal)
+const GRID =
+  'grid grid-cols-[minmax(0,1fr)_auto_auto] py-2.5 md:py-0 md:grid-cols-[130px_160px_minmax(0,1fr)_120px_140px_52px]';
 
 // Kelas chip & tombol filter (.chip / .filter-btn purwarupa)
 const CHIP = `px-[13px] py-[7px] rounded-full text-[12.5px] font-semibold whitespace-nowrap border border-transparent ${ANIM.pilih}`;
@@ -70,6 +74,9 @@ export default function BerkasListPage() {
   const showToast = useToast();
   const user = useLpjUser();
   const { uid, isAdmin, pegawaiLogin } = user;
+  // Subbagian/seksi pengguna: pegawai biasa juga melihat berkas rekan satu bagian (hanya lihat)
+  const { byId: pegawaiById } = usePegawaiRingkas();
+  const bagianId = pegawaiById[user.pegawaiId]?.bagianId || '';
   const [tahun, setTahun] = useState(tahunIni);
   const {
     berkas: packsAktif,
@@ -79,7 +86,12 @@ export default function BerkasListPage() {
     bisaLagi,
     memuatLagi,
     muatLagi,
-  } = useDaftarBerkas({ uid, semua: isAdmin, tahunAnggaran: tahun });
+  } = useDaftarBerkas({
+    uid,
+    semua: isAdmin,
+    tahunAnggaran: tahun,
+    bagianId,
+  });
 
   const [q, setQ] = useState('');
   const [type, setType] = useState('all');
@@ -289,7 +301,7 @@ export default function BerkasListPage() {
                 className={`flex-1 min-w-0 bg-transparent border-0 outline-none text-sm ${T.ink} ${T.placeholder}`}
               />
             </div>
-            <div className="flex flex-wrap gap-[7px] shrink-0">
+            <div className="flex flex-wrap gap-[7px] max-w-full">
               {[
                 ['all', 'Semua'],
                 ['perjadin', 'Perjadin'],
@@ -386,11 +398,11 @@ export default function BerkasListPage() {
             </p>
           )}
 
-          {/* Tabel (bisa digulir ke samping di layar sempit) */}
+          {/* Tabel (layar md ke atas) / kartu (ponsel) */}
           {/* overflow-y-hidden: gerakan animasi baris (benturan) tidak memunculkan bilah gulir */}
           <div className={`overflow-x-auto overflow-y-hidden border rounded-xl ${T.border}`}>
-            <div className="min-w-[840px]">
-              <div className={`${GRID} px-4 border-b ${T.border} ${T.surface2}`}>
+            <div className="md:min-w-[840px]">
+              <div className={`${GRID} max-md:hidden px-4 border-b ${T.border} ${T.surface2}`}>
                 {['ID', 'Pelaksana', 'Uraian', 'Nominal', 'Tahap', ''].map((h, i) => (
                   <div
                     key={i}
@@ -430,6 +442,8 @@ export default function BerkasListPage() {
                     }
                     onHapus={canDeletePack(pack, user) ? () => setHapusPack(pack) : null}
                     onPulihkan={canRestorePack(pack, user) ? () => jalankanPulihkan(pack) : null}
+                    // Berkas rekan satu bagian yang tidak mencantumkan pengguna: hanya bisa dilihat
+                    hanyaLihat={!isAdmin && !(pack.anggotaUids || []).includes(uid)}
                   />
                 </Lipat>
               ))}
@@ -473,7 +487,7 @@ export default function BerkasListPage() {
   );
 }
 
-function BerkasRow({ pack, urutan = 0, onDetail, onHapus, onPulihkan }) {
+function BerkasRow({ pack, urutan = 0, onDetail, onHapus, onPulihkan, hanyaLihat = false }) {
   const pelaksana = pelaksanaOf(pack);
   const total = lpjRowTotal(pack);
   const uraian = uraianOf(pack);
@@ -494,15 +508,23 @@ function BerkasRow({ pack, urutan = 0, onDetail, onHapus, onPulihkan }) {
         }}
         className={`${GRID} px-4 items-center cursor-pointer ${T.surface} ${T.hoverSurface2} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#2A78D6]`}
       >
-        <div className="px-2 py-3.5 min-w-0">
+        <div className="px-2 py-1 md:py-3.5 min-w-0 max-md:col-start-1 max-md:row-start-1">
           <div
             className={`${FONT.mono} font-bold text-[13px] break-words ${lpjIdOf(pack) ? T.ink : T.inkMuted}`}
           >
             {lpjIdLabel(pack)}
           </div>
           <div className={`text-[11px] mt-0.5 ${T.inkMuted}`}>{jenisLabel(pack)}</div>
+          {hanyaLihat && (
+            <span
+              title="Berkas rekan satu subbagian/seksi: bisa dilihat, tidak bisa diedit"
+              className={`inline-flex items-center gap-1 mt-1 px-1.5 py-px rounded-md text-[10.5px] font-semibold ${STATUS.infoBg} ${STATUS.infoInk}`}
+            >
+              <FaRegEye size={9} /> Hanya lihat
+            </span>
+          )}
         </div>
-        <div className="px-2 py-3.5 min-w-0">
+        <div className="px-2 py-1 md:py-3.5 min-w-0 max-md:col-start-1 max-md:row-start-3">
           <div className={`text-[13px] font-medium ${T.ink}`}>
             {pelaksana[0]?.nama || '—'}
             {pelaksana.length > 1 && (
@@ -514,18 +536,18 @@ function BerkasRow({ pack, urutan = 0, onDetail, onHapus, onPulihkan }) {
             )}
           </div>
         </div>
-        <div className="px-2 py-3.5 min-w-0">
+        <div className="px-2 py-1 md:py-3.5 min-w-0 max-md:col-span-3 max-md:row-start-2">
           <div className={`text-[12.5px] leading-[1.45] break-words ${T.ink}`}>{uraian || '—'}</div>
         </div>
-        <div className="px-2 py-3.5">
+        <div className="px-2 py-1 md:py-3.5 max-md:col-start-2 max-md:col-span-2 max-md:row-start-3 max-md:text-right">
           <div className={`text-[13px] font-bold whitespace-nowrap ${T.ink}`}>
             Rp {total.toLocaleString('id-ID')}
           </div>
         </div>
-        <div className="px-2 py-3.5">
+        <div className="px-2 py-1 md:py-3.5 max-md:col-start-2 max-md:row-start-1 max-md:self-start">
           <TahapPill pack={pack} />
         </div>
-        <div className="px-2 py-3.5 flex justify-end items-center">
+        <div className="px-2 py-1 md:py-3.5 flex justify-end items-center gap-1.5 max-md:col-start-3 max-md:row-start-1 max-md:self-start max-md:empty:hidden">
           {onPulihkan && (
             <button
               type="button"

@@ -23,39 +23,40 @@ import { kueriDrpp } from '../services/keuanganDb';
 const LANJUTAN_KOSONG = { kunci: null, baris: [], habis: false, memuat: false };
 
 /**
- * Daftar ringkas berkas (`lpj_ringkas`): 50 terbaru mengikuti listener, halaman berikutnya
- * lewat `muatLagi` (startAfter, tanpa listener).
- * @param {{ uid: string, semua?: boolean, tahunAnggaran: number, tahap?: string }} opsi
- *   semua = Keuangan/Super Admin; selain itu hanya berkas yang mencantumkan pengguna;
- *   tahap = saring satu tahap, atau beberapa tahap (array)
+ * Satu sumber daftar ringkas berkas (`lpj_ringkas`): 50 terbaru mengikuti listener, halaman
+ * berikutnya lewat `muatLagi` (startAfter, tanpa listener). `aktif: false` = tidak memuat apa pun.
  */
-export function useDaftarBerkas({ uid, semua = false, tahunAnggaran, tahap = '' }) {
+function useHalamanRingkas({
+  uid,
+  semua = false,
+  tahunAnggaran,
+  tahap = '',
+  bagianId = '',
+  aktif = true,
+}) {
   const tahapKunci = Array.isArray(tahap) ? tahap.join('+') : tahap;
+  const sumber = semua ? 'semua' : bagianId ? `bagian:${bagianId}` : uid;
   const kunci =
-    uid && tahunAnggaran
-      ? `lpj_ringkas:${semua ? 'semua' : uid}:${tahapKunci}:${tahunAnggaran}`
-      : null;
-  const { data, memuat, galat } = usePantauBersama(
-    kunci,
-    () => kueriRingkas({ uid, semua, tahunAnggaran, tahap }),
-    { tahanMs: 5 * 60_000, pesan: 'Gagal memuat daftar berkas LPJ.' },
-  );
+    aktif && uid && tahunAnggaran ? `lpj_ringkas:${sumber}:${tahapKunci}:${tahunAnggaran}` : null;
+  const opsi = { uid, semua, tahunAnggaran, tahap, bagianId };
+  const { data, memuat, galat } = usePantauBersama(kunci, () => kueriRingkas(opsi), {
+    tahanMs: 5 * 60_000,
+    pesan: 'Gagal memuat daftar berkas LPJ.',
+  });
   const [lanjutan, setLanjutan] = useState(LANJUTAN_KOSONG);
   const tambahan = lanjutan.kunci === kunci ? lanjutan : LANJUTAN_KOSONG;
-  const pertama = data || [];
+  const pertama = kunci ? data || [] : [];
   // Halaman pertama bisa bergeser saat berkas baru masuk: buang duplikat dari halaman lanjutan
   const adaDiPertama = new Set(pertama.map((b) => b.id));
-  const berkas = [...pertama, ...tambahan.baris.filter((b) => !adaDiPertama.has(b.id))];
+  const baris = [...pertama, ...tambahan.baris.filter((b) => !adaDiPertama.has(b.id))];
+  const bisaLagi = !!kunci && pertama.length === LIMIT_KUERI.halaman && !tambahan.habis;
 
   const muatLagi = async () => {
-    const terakhir = berkas[berkas.length - 1];
-    if (!terakhir?.dibuatPada) return;
+    const terakhir = baris[baris.length - 1];
+    if (!bisaLagi || !terakhir?.dibuatPada) return;
     setLanjutan({ ...tambahan, kunci, memuat: true });
     try {
-      const baru = await ambilRingkasBerikutnya(
-        { uid, semua, tahunAnggaran, tahap },
-        terakhir.dibuatPada,
-      );
+      const baru = await ambilRingkasBerikutnya(opsi, terakhir.dibuatPada);
       setLanjutan({
         kunci,
         baris: [...tambahan.baris, ...baru],
@@ -68,15 +69,52 @@ export function useDaftarBerkas({ uid, semua = false, tahunAnggaran, tahap = '' 
     }
   };
 
+  return {
+    baris,
+    memuat: !!kunci && memuat,
+    galat: kunci ? galat : null,
+    bisaLagi,
+    memuatLagi: tambahan.memuat,
+    muatLagi,
+  };
+}
+
+const waktuDibuat = (b) => b.dibuatPada?.toMillis?.() ?? Number.MAX_SAFE_INTEGER; // baru dibuat = teratas
+
+/**
+ * Daftar ringkas berkas LPJ.
+ * @param {{ uid: string, semua?: boolean, tahunAnggaran: number, tahap?: string, bagianId?: string }} opsi
+ *   semua = Keuangan/Super Admin (semua berkas); selain itu berkas yang mencantumkan pengguna,
+ *   ditambah `bagianId` = berkas rekan satu subbagian/seksi (hanya lihat; dipakai Daftar LPJ saja);
+ *   tahap = saring satu tahap, atau beberapa tahap (array)
+ */
+export function useDaftarBerkas({ uid, semua = false, tahunAnggaran, tahap = '', bagianId = '' }) {
+  const saya = useHalamanRingkas({ uid, semua, tahunAnggaran, tahap });
+  const bagian = useHalamanRingkas({
+    uid,
+    tahunAnggaran,
+    tahap,
+    bagianId,
+    aktif: !semua && !!bagianId,
+  });
+  // Gabungan tanpa duplikat (berkas yang diikuti sekaligus satu bagian muncul sekali), terbaru dulu
+  const peta = new Map();
+  [...saya.baris, ...bagian.baris].forEach((b) => {
+    if (!peta.has(b.id)) peta.set(b.id, b);
+  });
+  const berkas = bagian.baris.length
+    ? [...peta.values()].sort((x, y) => waktuDibuat(y) - waktuDibuat(x))
+    : saya.baris;
+
   // Berkas dihapus lunak tidak tampil di daftar biasa; Daftar LPJ menampilkannya di tab Terhapus
   return {
     berkas: berkas.filter((b) => b.tahap !== 'terhapus'),
     terhapus: berkas.filter((b) => b.tahap === 'terhapus'),
-    memuat,
-    galat,
-    bisaLagi: pertama.length === LIMIT_KUERI.halaman && !tambahan.habis,
-    memuatLagi: tambahan.memuat,
-    muatLagi,
+    memuat: saya.memuat || bagian.memuat,
+    galat: saya.galat || bagian.galat,
+    bisaLagi: saya.bisaLagi || bagian.bisaLagi,
+    memuatLagi: saya.memuatLagi || bagian.memuatLagi,
+    muatLagi: () => Promise.all([saya.muatLagi(), bagian.muatLagi()]),
   };
 }
 

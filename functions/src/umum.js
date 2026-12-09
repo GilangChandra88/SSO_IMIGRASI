@@ -20,6 +20,7 @@ const OPSI_CALLABLE = { enforceAppCheck: !DI_EMULATOR };
 const KOLEKSI = {
   pegawai: 'pegawai',
   pegawaiRingkas: 'pegawai_ringkas',
+  pegawaiUnit: 'pegawai_unit',
   pegawaiKegiatan: 'pegawai_kegiatan',
   pegawaiRekapHadir: 'pegawai_rekap_hadir',
   lpjBerkas: 'lpj_berkas',

@@ -108,6 +108,20 @@ cek(
   JSON.stringify(sa),
 );
 
+// Unit kerja: urusan uTIKIM di bawah seksi uSEKSI (bagian pegawai = seksi induknya)
+for (const [id, u] of [
+  ['uSEKSI', { nama: 'Seksi Contoh', jenis: 'seksi', indukId: 'uKANTOR' }],
+  ['uTIKIM', { nama: 'Urusan Contoh', jenis: 'urusan', indukId: 'uSEKSI' }],
+]) {
+  await fetch(`${FS}/pegawai_unit/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
+    body: JSON.stringify({
+      fields: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, nilai(v)])),
+    }),
+  });
+}
+
 // 2. Super Admin (punya hak Kepegawaian) membuat dokumen pegawai lewat rules
 const pegawai = {
   nama: 'Siti Contoh',
@@ -168,6 +182,11 @@ cek(
     ringkas?.fields?.seksi?.stringValue === 'Tikim' &&
     !ringkas?.fields?.statusKepegawaian,
   JSON.stringify(ringkas?.fields),
+);
+cek(
+  'ringkas berisi bagianId = seksi induk dari urusan pegawai',
+  ringkas?.fields?.bagianId?.stringValue === 'uSEKSI',
+  JSON.stringify(ringkas?.fields?.bagianId),
 );
 cek(
   'ringkas berisi fotoThumbPath dari foto pertama (folder thumb, nama sama)',
