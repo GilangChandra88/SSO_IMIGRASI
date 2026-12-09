@@ -13,21 +13,25 @@ export const FONT = {
 };
 
 // ─── Warna dasar (variabel CSS purwarupa) ────────────────────────────────────
+// Mode terang dipertegas (keputusan 2026-11-26, kontras terlalu rendah): latar halaman abu muda
+// (nilai surface2) agar kartu putih terpisah, garis tepi memakai nilai borderStrong, bayangan kartu
+// sedikit lebih tegas, dan teks redup digelapkan sampai lolos WCAG AA (4,5:1). Mode gelap tetap.
 export const T = {
-  ground: 'bg-white dark:bg-[#0A121D]',
+  ground: 'bg-[#F3F5F8] dark:bg-[#0A121D]',
   surface: 'bg-white dark:bg-[#111D2E]',
   surface2: 'bg-[#F3F5F8] dark:bg-[#16243A]',
   hoverSurface2: 'hover:bg-[#F3F5F8] dark:hover:bg-[#16243A]',
   hoverSurfaceHover: 'hover:bg-[#E9ECF1] dark:hover:bg-[#1C2C45]',
-  border: 'border-[#E0E5EC] dark:border-[#233450]',
+  border: 'border-[#CBD3DE] dark:border-[#233450]',
   borderStrong: 'border-[#CBD3DE] dark:border-[#304864]',
   divide: 'divide-[#E0E5EC] dark:divide-[#233450]',
   bgBorder: 'bg-[#E0E5EC] dark:bg-[#233450]',
   ink: 'text-[#101A2C] dark:text-[#EAF0F8]',
   ink2: 'text-[#55627A] dark:text-[#A7B6CB]',
-  inkMuted: 'text-[#8895A9] dark:text-[#71829B]',
+  inkMuted: 'text-[#687588] dark:text-[#71829B]',
   placeholder: 'placeholder:text-[#8895A9] dark:placeholder:text-[#71829B]',
-  shadowSm: 'shadow-[0_1px_2px_rgba(16,26,44,.07)] dark:shadow-[0_1px_2px_rgba(0,0,0,.5)]',
+  shadowSm:
+    'shadow-[0_1px_3px_rgba(16,26,44,.10),0_1px_2px_rgba(16,26,44,.06)] dark:shadow-[0_1px_2px_rgba(0,0,0,.5)]',
   shadowMd:
     'shadow-[0_10px_28px_-10px_rgba(16,26,44,.18)] dark:shadow-[0_14px_30px_-10px_rgba(0,0,0,.6)]',
   focus: 'focus:border-[#2A78D6] dark:focus:border-[#5599e8]',
@@ -130,10 +134,10 @@ const BTN_BASE =
 
 export const BTN = {
   primaryDark: `${BTN_BASE} px-5 py-2.5 ${NAVY.bg} ${NAVY.hoverBg} text-white rounded-lg text-[13.5px] font-bold`,
-  ghost: `${BTN_BASE} px-5 py-2.5 ${T.surface} ${T.ink2} ${T.border} border rounded-lg text-sm ${T.hoverSurface2}`,
+  ghost: `${BTN_BASE} px-5 py-2.5 ${T.surface} ${T.ink2} ${T.border} ${T.shadowSm} border rounded-lg text-sm font-medium ${T.hoverSurface2}`,
   warn: `${BTN_BASE} px-[18px] py-2.5 ${STATUS.warnBg} ${STATUS.warnInk} border border-transparent rounded-lg text-[13.5px] font-semibold hover:brightness-95`,
-  sm: `${BTN_BASE} px-3.5 py-[7px] ${T.surface} ${T.ink2} ${T.border} border rounded-lg text-[12.5px] ${T.hoverSurface2}`,
-  xs: `${BTN_BASE} px-2.5 py-1 ${T.surface} ${T.ink2} ${T.border} border rounded-lg text-[11.5px] ${T.hoverSurface2}`,
+  sm: `${BTN_BASE} px-3.5 py-[7px] ${T.surface} ${T.ink2} ${T.border} ${T.shadowSm} border rounded-lg text-[12.5px] font-medium ${T.hoverSurface2}`,
+  xs: `${BTN_BASE} px-2.5 py-1 ${T.surface} ${T.ink2} ${T.border} ${T.shadowSm} border rounded-lg text-[11.5px] font-medium ${T.hoverSurface2}`,
   danger: `${BTN_BASE} px-3.5 py-[7px] bg-[#ef4444] hover:bg-[#dc2626] text-white border border-[#ef4444] rounded-lg text-[12.5px] font-semibold`,
   action: `${BTN_BASE} px-3.5 py-[7px] ${NAVY.bg} ${NAVY.hoverBg} text-white rounded-[7px] text-[12.5px] font-semibold shrink-0`,
   warnSolid: `${BTN_BASE} px-3.5 py-[7px] ${STATUS.warnSolid} text-white rounded-[7px] text-[12.5px] font-semibold hover:brightness-110`,

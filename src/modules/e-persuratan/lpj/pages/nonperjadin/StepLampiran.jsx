@@ -9,6 +9,7 @@ import {
   FaUpload,
 } from 'react-icons/fa';
 import { formatUkuran } from '@/utils/berkasStorage';
+import TombolKamera from '../../components/TombolKamera';
 import { NP_PACK_DOCS } from '../../data/masterLpj';
 import { formatTanggal } from '../../utils/formatTanggal';
 import { lpjIdOf, lpjRowTotal } from '../../utils/lpjLogic';
@@ -218,7 +219,7 @@ export default function StepLampiran({ ctx }) {
                         Upload dulu untuk bisa dilihat/dicetak
                       </span>
                     )}
-                    {room > 0 ? (
+                    {room > 0 && (
                       <label
                         className={`inline-flex items-center gap-1.5 px-3.5 py-[7px] rounded-lg border text-[12.5px] font-semibold cursor-pointer ${
                           uploaded
@@ -246,6 +247,9 @@ export default function StepLampiran({ ctx }) {
                           }}
                         />
                       </label>
+                    )}
+                    {room > 0 ? (
+                      <TombolKamera disabled={busy} onFiles={(files) => handleFiles(doc, files)} />
                     ) : (
                       <span className={`text-[11px] ${T.inkMuted}`}>Maks {maks} foto tercapai</span>
                     )}
@@ -296,7 +300,7 @@ export default function StepLampiran({ ctx }) {
         <div className="flex flex-wrap justify-end gap-2 mt-5 pb-6">
           {/* Lampiran langsung tersimpan saat diunggah; cukup kembali ke Detail */}
           <button type="button" className={BTN.ghost} onClick={ctx.backToDetail}>
-            <FaChevronLeft size={12} /> Kembali ke Detail LPJ
+            <FaChevronLeft size={12} /> Simpan &amp; Kembali ke Detail LPJ
           </button>
           {allDone && !sudahSelesai && (
             <button

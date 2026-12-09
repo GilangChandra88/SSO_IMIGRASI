@@ -92,7 +92,14 @@ export default function FaseProgresBerkas({ pack, num, pegawai, showToast }) {
         terbuka ? STAGE_CLS[semua ? 'selesai' : 'proses'].border : `${T.border} opacity-80`
       }`}
     >
-      <div className="flex flex-wrap items-center gap-3 px-4 sm:px-5 py-4">
+      {terbuka && (
+        <span aria-hidden className={`absolute inset-y-0 left-0 w-1 z-10 ${STATUS.doneSolid}`} />
+      )}
+      <div
+        className={`flex flex-wrap items-center gap-3 px-4 sm:px-5 py-4 ${
+          terbuka ? (semua ? STATUS.doneBg : T.surface2) : ''
+        }`}
+      >
         <div
           key={semua ? 'selesai' : terbuka ? 'buka' : 'kunci'}
           className={`w-9 h-9 shrink-0 rounded-[10px] flex items-center justify-center ${ANIM.meletup} ${

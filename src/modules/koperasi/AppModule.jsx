@@ -117,15 +117,9 @@ const renderNav = ({ isCollapsed, navItemClass, path }) => {
   const menu = unit ? menuSampingUnit(unit) : MENU;
   return (
     <>
-      {/* Menu Portal SSO, lalu Beranda Koperasi atau jalan keluar dari modul unit */}
+      {/* Beranda Koperasi atau jalan keluar dari modul unit (Portal SSO ada di kepala sidebar) */}
       <div>
         <div className="space-y-1">
-          <Link to="/" title="Kembali ke Portal" className={navItemClass(false)}>
-            <FaArrowLeft size={16} className="shrink-0 text-amber-500" />
-            <span className={`truncate text-amber-500 ${isCollapsed ? 'md:hidden' : ''}`}>
-              Portal SSO
-            </span>
-          </Link>
           {unit ? (
             <Link to={AKAR_UNIT} title="Kembali ke Koperasi" className={navItemClass(false)}>
               <FaArrowLeft size={16} className="shrink-0" />
@@ -176,8 +170,6 @@ export default function AppModule() {
       brand={brand}
       accent="blue"
       sidebar={{
-        navClassName: 'flex-1 flex flex-col px-3 py-4 space-y-6 overflow-y-auto custom-scrollbar',
-        toggleClassName: 'px-4 mt-auto mb-4',
         renderNav,
       }}
     >

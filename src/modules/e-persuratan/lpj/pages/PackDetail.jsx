@@ -2,12 +2,19 @@
  * Detail Dokumen (LpjDetailPage purwarupa) — pusat kendali satu berkas LPJ: kartu ringkasan
  * di atas, lalu satu kartu per Fase berisi dokumen/kelompok dokumen beserta status & aksinya.
  * Tombol untuk melanjutkan progres (teks mengikuti dokumen & progres, lihat TEKS_AKSI) hanya
- * ada di kepala blok fase dan membuka form (?isi=...); baris dokumen berisi satu tombol
- * "Lihat / Print" yang membuka popup pratinjau dokumen (PDF asli bila templatenya ada; cetak dari
- * popup).
+ * ada di kepala blok fase dan membuka form (?isi=...); baris dokumen berisi tombol "Lihat"
+ * (popup pratinjau dokumen, PDF asli bila templatenya ada) dan, untuk dokumen yang sudah jadi,
+ * "Print" (langsung membuka menu cetak browser).
  */
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   FaCheck,
@@ -59,6 +66,10 @@ import { punyaTemplatePdf } from '../utils/dokumenLpj';
 import { siapkanBerkas } from '../utils/halamanBerkas';
 import { useToast } from '@/utils/toastStore';
 import { BTN, FONT, LAYOUT, NAVY, STAGE_CLS, STATUS, T } from '@/utils/uiTokens';
+
+// Tombol Edit/Cetak Semua di kepala fase: gaya info (biru muda, teks & bingkai biru tegas) supaya
+// tidak menyatu dengan kartu putih di mode terang. Hanya token uiTokens (CLAUDE.md §5).
+const TOMBOL_FASE = `inline-flex items-center gap-1.5 shrink-0 px-3.5 py-[7px] rounded-lg border text-[12.5px] font-semibold cursor-pointer motion-safe:transition-[filter,scale] motion-safe:duration-200 motion-safe:enabled:active:scale-[.97] hover:brightness-95 dark:hover:brightness-125 disabled:opacity-60 disabled:cursor-not-allowed ${STATUS.infoBg} ${STATUS.infoInk} ${STATUS.infoBorder}`;
 import { ANIM, munculBerurutan } from '@/utils/animasi';
 import { AngkaBerjalan, Lipat } from '@/components/animasi';
 import { lanjutBukaBerkas } from '../../animasiHalaman';
@@ -249,8 +260,8 @@ export default function PackDetail({ packId }) {
       {/* Detail transaksi (informasi berkas ada di kartu judul) */}
       <RingkasanBerkas pack={pack} total={total} />
 
-      {/* Kartu per fase */}
-      <div>
+      {/* Kartu per fase (tombol Print di tiap baris dokumen memakai AksiCetak) */}
+      <AksiCetak.Provider value={{ cetak: dok.cetakLangsung, mencetak: dok.mencetak }}>
         {stages.map(({ stage, display, locked, tally, pct }, si) => {
           const aksi = !locked && canEdit ? aksiFase(pack, stage) : null;
           // Bagian fase ini yang sudah selesai tetap bisa diedit sampai berkas diarsip
@@ -268,8 +279,20 @@ export default function PackDetail({ packId }) {
                 locked ? `${T.border} opacity-80` : STAGE_CLS[display].border
               }`}
             >
-              {/* Kilau hanya di kepala blok fase (judul + tombol), bukan seluruh kartu */}
-              <div className="relative overflow-hidden flex flex-wrap items-center gap-3 px-4 sm:px-5 py-4">
+              {/* Garis tepi kiri navy menandai fase yang terbuka */}
+              {!locked && (
+                <span
+                  aria-hidden
+                  className={`absolute inset-y-0 left-0 w-1 z-10 ${STATUS.doneSolid}`}
+                />
+              )}
+              {/* Kilau hanya di kepala blok fase (judul + tombol), bukan seluruh kartu. Kepala
+                  berlatar biru muda (selesai) / abu muda (berjalan) supaya antarfase terpisah. */}
+              <div
+                className={`relative overflow-hidden flex flex-wrap items-center gap-3 px-4 sm:px-5 py-4 ${
+                  locked ? '' : display === 'selesai' ? STATUS.doneBg : T.surface2
+                }`}
+              >
                 {aktif && <KilauFase />}
                 <div
                   key={`ikon-${display}`}
@@ -311,7 +334,7 @@ export default function PackDetail({ packId }) {
                     title={`Cetak sekaligus ${siap.length} dokumen Fase ${stage.num} (satu PDF)`}
                     disabled={mencetakFase !== null}
                     onClick={() => cetakFase(stage.num, siap, `Fase ${stage.num} — ${stage.label}`)}
-                    className={`${BTN.sm} shrink-0 disabled:opacity-60`}
+                    className={TOMBOL_FASE}
                   >
                     {mencetakFase === stage.num ? (
                       <FaCircleNotch size={12} className="animate-spin" />
@@ -325,7 +348,7 @@ export default function PackDetail({ packId }) {
                   <button
                     key={e.isi}
                     type="button"
-                    className={`${BTN.sm} shrink-0`}
+                    className={TOMBOL_FASE}
                     onClick={() => goForm(e.isi)}
                     data-mekar
                   >
@@ -393,7 +416,7 @@ export default function PackDetail({ packId }) {
             </div>
           );
         })}
-      </div>
+      </AksiCetak.Provider>
 
       {/* Fase terakhir: progres pengolahan berkas oleh Admin/Keuangan (hanya-baca) */}
       <FaseProgresBerkas
@@ -467,7 +490,7 @@ function CodeBadge({ code }) {
 
 /**
  * Dokumen satu fase yang bisa dicetak sekaligus, urut sesuai tampilan: dokumen yang sudah jadi
- * (sama dengan yang punya tombol Lihat / Print) dan punya template PDF, ditambah scan SP ber-TTE
+ * (sama dengan yang punya tombol Print) dan punya template PDF, ditambah scan SP ber-TTE
  * yang diunggah (Fase 2, dicetak paling depan). Foto lampiran & dokumen tanpa template dilewati.
  * Fase 1 Perjadin (Surat Perintah saja) tidak memakai cetak sekaligus.
  */
@@ -539,21 +562,43 @@ const TEKS_AKSI = {
   nplampiran: { mulai: 'Upload Lampiran', lanjut: 'Lanjutkan Lampiran', ikon: FaUpload },
 };
 
+/** Aksi cetak langsung untuk tombol Print di baris dokumen (dari useDokumenLpj). */
+const AksiCetak = createContext({ cetak: null, mencetak: null });
+
 /**
- * Tombol "Lihat" / "Lihat / Print" dengan ukuran & lebar sama di semua baris dokumen.
+ * Tombol baris dokumen dengan lebar sama di semua baris: "Lihat" hanya membuka pratinjau, dan
+ * "Print" (dokumen yang sudah jadi, `bisaPrint`) langsung membuka menu cetak browser.
  * `onSiapkan` (opsional) dipanggil saat tombol disorot/difokus, mis. mengunduh scan lebih dulu.
  */
-function TombolLihat({ onClick, onSiapkan, children }) {
+function TombolDokumen({ item, onLihat, bisaPrint = true, onSiapkan }) {
+  const { cetak, mencetak } = useContext(AksiCetak);
+  const sibuk = mencetak === item.key;
   return (
-    <button
-      type="button"
-      className={`${BTN.sm} w-[122px] shrink-0 justify-center`}
-      onClick={onClick}
-      onPointerEnter={onSiapkan}
-      onFocus={onSiapkan}
-    >
-      <FaRegEye size={12} /> {children}
-    </button>
+    <div className="flex gap-2 shrink-0">
+      <button
+        type="button"
+        className={`${BTN.sm} w-[88px] justify-center`}
+        onClick={() => onLihat(item)}
+        onPointerEnter={onSiapkan}
+        onFocus={onSiapkan}
+      >
+        <FaRegEye size={12} /> Lihat
+      </button>
+      {bisaPrint && cetak && (
+        <button
+          type="button"
+          className={`${BTN.sm} w-[88px] justify-center`}
+          title="Langsung buka menu cetak"
+          disabled={mencetak !== null}
+          onClick={() => cetak(item)}
+          onPointerEnter={onSiapkan}
+          onFocus={onSiapkan}
+        >
+          {sibuk ? <FaCircleNotch size={12} className="animate-spin" /> : <FaPrint size={12} />}
+          Print
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -570,15 +615,15 @@ const ketSelesai = (bisaEdit) =>
 function SingleCard({ doc, status, onLihat, onSiapkan, bisaEdit }) {
   let actions = null;
   if (status === 'selesai' || status === 'proses') {
-    // Satu tombol: popup pratinjau, yang juga bisa langsung mencetak (berkas unggahan seperti
-    // scan SP lewat tombol Cetak di popup). Draf yang belum selesai cukup berlabel "Lihat".
-    const bisaPrint = status === 'selesai';
+    // Lihat = pratinjau saja; Print = langsung menu cetak (hanya dokumen yang sudah selesai;
+    // draf yang belum selesai cukup "Lihat")
     actions = (
-      <div className="flex flex-wrap gap-2">
-        <TombolLihat onClick={() => onLihat(doc)} onSiapkan={onSiapkan}>
-          {bisaPrint ? 'Lihat / Print' : 'Lihat'}
-        </TombolLihat>
-      </div>
+      <TombolDokumen
+        item={doc}
+        onLihat={onLihat}
+        bisaPrint={status === 'selesai'}
+        onSiapkan={onSiapkan}
+      />
     );
   } else {
     actions = <BelumDibuat />; // tombol untuk melanjutkan ada di blok fase
@@ -706,9 +751,7 @@ function PackDokumen({ pack, stage, group, status, onLihat }) {
           status={ikon(done)}
           code={item.code}
           label={item.label}
-          aksi={
-            done ? <TombolLihat onClick={() => onLihat(item)}>Lihat / Print</TombolLihat> : belum
-          }
+          aksi={done ? <TombolDokumen item={item} onLihat={onLihat} /> : belum}
         />
       );
     }
@@ -780,7 +823,7 @@ function BarisSub({ item, done, onLihat, nama, dalam }) {
       </div>
       {done ? (
         // Popup pratinjau PDF; mencetak langsung dari popup
-        <TombolLihat onClick={() => onLihat(item)}>Lihat / Print</TombolLihat>
+        <TombolDokumen item={item} onLihat={onLihat} />
       ) : (
         <span className={`text-[11px] shrink-0 ${T.inkMuted}`}>Belum tersedia</span>
       )}

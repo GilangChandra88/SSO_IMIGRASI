@@ -1,6 +1,5 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import {
-  FaArrowLeft,
   FaBug,
   FaCog,
   FaExclamationTriangle,
@@ -71,14 +70,6 @@ function TombolKunci({ navItemClass, isCollapsed }) {
 
 const renderNav = ({ isCollapsed, navItemClass, path }) => (
   <>
-    <div className="space-y-1">
-      <Link to="/" title="Kembali ke Portal" className={navItemClass(false)}>
-        <FaArrowLeft size={16} className="shrink-0 text-rose-400" />
-        <span className={`truncate text-rose-400 ${isCollapsed ? 'md:hidden' : ''}`}>
-          Portal SSO
-        </span>
-      </Link>
-    </div>
     <div>
       {(!isCollapsed || window.innerWidth < 768) && (
         <p
@@ -107,8 +98,6 @@ export default function AppModule() {
         brand={BRAND}
         accent="rose"
         sidebar={{
-          navClassName: 'flex-1 flex flex-col px-3 py-4 space-y-6 overflow-y-auto',
-          toggleClassName: 'px-4 mt-auto mb-4',
           renderNav,
         }}
       >

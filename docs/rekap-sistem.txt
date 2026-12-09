@@ -1,0 +1,361 @@
+REKAP SISTEM — SSO IMIGRASI BULELENG ("Imigrasi Super Web")
+Kantor Imigrasi Kelas II TPI Buleleng (kota Singaraja, Bali)
+Disusun: 3 Desember 2026, dari kode di repositori (cabang main) dan dokumen docs/.
+Format: teks biasa, satu fakta per baris, agar mudah dibaca manusia maupun AI.
+
+==============================================================================
+0. CARA MEMBACA BERKAS INI
+==============================================================================
+- Bagian diberi nomor (1, 2, 3, ...). Sub-bagian memakai huruf (A, B, C, ...).
+- Baris "Kunci: nilai" = fakta tunggal. Baris berawalan "-" = daftar setara.
+- Nama dalam tanda petik terbalik tidak dipakai; nama teknis ditulis apa adanya,
+  mis. lpj_berkas (nama koleksi database), hapusBerkas (nama Cloud Function).
+- Istilah dan singkatan dijelaskan di bagian 14 (Glosarium).
+
+==============================================================================
+1. RINGKASAN
+==============================================================================
+Apa: portal internal kantor dengan satu pintu masuk (SSO = Single Sign-On).
+     Pegawai login sekali, lalu membuka aplikasi lain dari halaman Portal.
+Untuk siapa: seluruh pegawai kantor; fitur dibatasi per peran (lihat bagian 4).
+Aplikasi di dalamnya (6):
+- SSO: Login, Portal, Profil Saya, ganti kata sandi.
+- e-Persuratan & Keuangan (aplikasi utama): LPJ, Berkas Verifikasi, Arsip & DRPP,
+  Persuratan, Nomor Surat, MAK Setup, History MAK, Scanner dokumen.
+- Kepegawaian: data & foto pegawai, akun, unit kerja, pejabat, ulang tahun,
+  kegiatan & kehadiran, rekap absensi mesin.
+- Inventory Umum: stok ATK (kode SAKTI), barang masuk/keluar, bukti serah terima.
+- Koperasi: unit usaha Kantin (kasir, stok, pembelian) + pusat (anggota, simpanan,
+  pembukuan berpasangan, laporan, SHU).
+- Log Developer (khusus Super Admin): galat, anomali, aktivitas & sesi pengguna,
+  jejak perubahan data, kesehatan server, pemakaian & kuota Firebase.
+Keadaan: semua aplikasi sudah digabung ke cabang main (Pull Request #1 s.d. #28),
+sehingga tampilan webnya terpasang otomatis di produksi. Rules dan Function
+dipasang terpisah oleh pemilik proyek (lihat bagian 12). Pekerjaan lanjutan ada
+di bagian 13.
+
+==============================================================================
+2. ARSITEKTUR & TEKNOLOGI
+==============================================================================
+A. Bagian aplikasi
+- Tampilan (browser): React + Vite + Tailwind CSS. Satu aplikasi web (SPA).
+  Setiap aplikasi dimuat saat dibuka (code-splitting); Portal ±1.070 KB JS,
+  pembuat PDF (±1,2 MB) diunduh hanya saat mencetak.
+- Backend: Google Firebase.
+  - Authentication: login e-mail + kata sandi. Peran disimpan sebagai
+    "custom claims" di token login.
+  - Firestore: database dokumen (62 koleksi), wilayah asia-southeast2 (Jakarta).
+  - Storage: berkas unggahan (scan, foto, PDF), wilayah asia-southeast2.
+  - Cloud Functions Gen 2 (Node 22, asia-southeast2): 61 Function.
+    Semua penulisan penting (nomor resmi, uang, stok, akun, peran, log) hanya
+    lewat Function, tidak pernah langsung dari browser.
+  - App Check (reCAPTCHA Enterprise): hanya aplikasi resmi yang boleh memanggil.
+- Hosting web: Vercel. Cabang main otomatis terpasang ke produksi.
+- PDF dibuat di browser dengan @react-pdf/renderer (tanpa server).
+- Pustaka yang boleh dipakai dibatasi ketat (lihat CLAUDE.md bagian 3).
+
+B. Lingkungan
+- Emulator (komputer pengembang, proyek demo-imigrasi): untuk mencoba & menguji.
+- Proyek dev (imigrasi-database): hanya data uji; dipakai "npm run dev" dan
+  Vercel Preview.
+- Produksi (imigrasi-database-v2): data asli; dipakai Vercel Production.
+
+C. Alur permintaan (sederhana)
+  Browser --(login)--> Firebase Auth --(token + peran)--> Browser
+  Browser --(baca)--> Firestore [dijaga firestore.rules]
+  Browser --(aksi penting)--> Cloud Function --(cek peran & data)--> Firestore
+  Firestore --(pemicu)--> Function turunan (ringkasan, rekap, log)
+
+==============================================================================
+3. APLIKASI & FITUR
+==============================================================================
+A. SSO (src/modules/sso)
+- Login e-mail/kata sandi; percobaan gagal dicatat (Log Developer, per IP per jam).
+- Portal: kartu menuju aplikasi; kartu terkunci bila peran tidak sesuai;
+  kartu Log Developer hanya tampil untuk Super Admin.
+- Wajib ganti kata sandi sementara di /ganti-sandi.
+- Profil Saya: pegawai memperbarui kontak pribadinya sendiri.
+- Kejutan & ucapan ulang tahun di Portal.
+
+B. e-Persuratan & Keuangan (src/modules/e-persuratan)
+B1. LPJ (Laporan Pertanggungjawaban) — satu berkas per kegiatan, dua jenis:
+  Perjalanan Dinas (4 fase, terbuka berurutan):
+  1. Surat Perintah: menimbang, dasar (+ DIPA otomatis), pegawai yang ditugaskan,
+     isi perintah, tanggal surat, pejabat penandatangan (Kepala/Plt./Plh.).
+     Lalu unggah scan SP ber-TTE Srikandi + nomor + tanggal resmi.
+  2. SPD: satu form untuk semua pelaksana, cetak SPD per pelaksana.
+  3. LPJ & SPBy: transaksi per pelaksana per item MAK; menghasilkan 7 dokumen
+     (Nota Dinas, Kwitansi, SPTJM, SPBy, Rincian SPBy, Surat Pernyataan
+     Pengeluaran, Nominatif). Selesai = nomor LPJ terbit (NNNN, urut ulang tiap
+     tahun) dan realisasi anggaran tercatat ke MAK dalam satu transaksi.
+  4. Laporan Kegiatan: isian A–E + foto (dikompres ≤300 KB, maks. 10).
+  Non-Perjalanan Dinas (2 fase): SPBy & Rincian Bayar -> Lampiran (foto + nota).
+  Aturan penting:
+  - "Selesai" membuka fase berikutnya; isi fase masih bisa diedit sampai berkas
+    diarsip Keuangan (kunci tidak bisa dilepas). Perubahan transaksi setelah
+    bernomor otomatis menyelaraskan realisasi MAK.
+  - Anggota berkas (pembuat + pelaksana ber-akun) mengisi; Keuangan & Super Admin
+    melihat semua berkas dan boleh mengisi fase mana pun.
+  - Hapus = hapus lunak: berkas pindah ke tab "Terhapus" di Daftar LPJ, realisasi
+    dibatalkan; bisa dipulihkan. Tidak ada hapus permanen.
+  - Daftar, Dashboard, Verifikasi, Arsip membaca ringkasan (lpj_ringkas, ±1–2 KB)
+    agar hemat, bukan berkas lengkap.
+B2. Berkas Verifikasi (Keuangan): tab Draft -> Verifikasi -> SAKTI -> Transfer
+    -> Arsip; pejabat (PPK, Bendahara) & POK dibekukan saat verifikasi; koreksi
+    nominal per item; Lembar Verifikasi PDF.
+B3. Arsip & DRPP: Keuangan memindai tiap LPJ jadi satu PDF, lalu mengelompokkan ke
+    DRPP (nomor DRPP-TAHUN-NNNN). DRPP dibatalkan, tidak dihapus.
+B4. Dashboard: tugas LPJ per pegawai; tab ringkasan tahap untuk Keuangan.
+B5. Persuratan: 14 definisi surat, form + pratinjau PDF.
+B6. Nomor Surat (semua pegawai): nomor terbit lewat Function, format
+    <kode bertingkat>-<urut 4 digit>, urut ulang tiap tahun; register, riwayat,
+    hierarki kode, pengaturan nomor terakhir (wajib alasan).
+B7. MAK Setup & History MAK (Keuangan): pohon anggaran Tahun > Program > ... > Item
+    per tahun anggaran, pagu, sisa awal, DIPA, salin tahun, impor CSV; rekap
+    realisasi per bulan (ditulis Function).
+B8. Scanner: pindai dokumen lewat Agen Scanner lokal (NAPS2, 127.0.0.1:47800) atau
+    impor berkas; kanvas halaman, putar, hapus, OCR, ekspor PDF.
+
+C. Kepegawaian (src/modules/kepegawaian)
+- Data pegawai: status, NIP 18 digit, tanggal lahir, pangkat & golongan, jabatan,
+  unit kerja, foto (+ thumbnail). Kontak pribadi disimpan terpisah.
+- Nama disimpan tanpa gelar; gelar depan & belakang di field sendiri
+  (nama bergelar dipakai hanya bila diperlukan).
+- Impor CSV dari Excel dengan pratinjau per baris; dicocokkan lewat NIP.
+- Unit kerja bertingkat (kantor -> seksi/subbagian -> urusan/subseksi); dipakai
+  semua aplikasi sebagai daftar "Seksi / Bagian".
+- Akun: buat akun, atur ulang sandi, nonaktifkan (semua lewat Function).
+- Pejabat penandatangan (Kepala, Plt./Plh., PPK, Bendahara) per periode.
+- Ulang Tahun: hari ini & terdekat, pengaturan kejutan.
+- Kegiatan & Kehadiran: absensi per kegiatan (Hadir/Cuti/Sakit/Alpa), rekap
+  semester: % hadir = (hadir x 1 + sakit x 0,9 + cuti x 0,8) / kegiatan tercatat.
+- Rekap Absensi mesin: impor CSV mesin (Nama;No.;Date/Time), tabel bulanan
+  pegawai x tanggal, koreksi jam dengan alasan, ekspor PDF/Excel.
+
+D. Inventory Umum (src/modules/inventory)
+- Stok ATK per kategori SAKTI; kode SAKTI = kode kategori 10 digit + barang 6 digit
+  (dijaga unik).
+- Transaksi masuk/keluar hanya lewat Function; nomor TBR-/TBK- berlanjut lintas
+  tahun; stok minus ditolak; dibatalkan dengan alasan, tidak dihapus.
+- Sisa stok dari ringkasan per tahun (inventory_saldo), bukan menjumlah di browser.
+- Cetak Terima Barang (PDF), ekspor Excel untuk SAKTI.
+
+E. Koperasi (src/modules/koperasi)
+- Peran khusus: Manager Koperasi (Super Admin juga berakses penuh).
+- Unit usaha Kantin: Kasir (ketuk/pindai barkode, bayar tunai/non-tunai/bon),
+  Stok Barang (kemasan & eceran dengan harga sendiri, resep, bahan habis pakai,
+  stok opname, barkode GS1 yang dijaga unik di server), Pembelian, History,
+  Bon anggota, Pengaturan Pembayaran (cara bayar -> rekening kas).
+- Pusat: Anggota & Simpanan (pokok, wajib, potong gaji), Pembukuan (Kas & Bank,
+  bagan akun, saldo awal, jurnal, pengeluaran/penerimaan lain, pelunasan utang,
+  tutup buku), Laporan (Neraca, PHU, Arus Kas, Persediaan), SHU.
+- Mesin jurnal berpasangan: setiap transaksi = jurnal seimbang di transaksi
+  database yang sama dengan catatannya; saldo = saldo awal + rekap; koreksi =
+  jurnal pembalik.
+- Dirancang bisa dikelola penuh dari ponsel.
+
+F. Log Developer (src/modules/log-developer, khusus Super Admin)
+- Ringkasan: pengguna online, anomali & galat baru, aksi per jam, kuota Firebase,
+  hasil pemeriksaan & segel harian.
+- Anomali (kode): A1 selisih opname besar, A2 pembatalan transaksi, A3 dijual di
+  bawah harga pokok, A4 tanggal mundur, A5 di luar jam kerja, A6 akses ditolak
+  berulang, A7 pengaturan penting diubah, A8 data diubah dari luar aplikasi,
+  A9 pelaku tidak cocok, A10 gagal masuk, A11 akun aktif di beberapa perangkat,
+  A12 masuk dari perangkat baru, R1 buku Koperasi tidak seimbang, R6 lonjakan
+  galat, R7 kuota gratis Firebase hampir/sudah habis. Setiap tinjauan wajib catatan.
+- Galat browser & server, digabung per jenis, dengan penjelasan awam + saran.
+- Aktivitas (90 hari): masuk/keluar, halaman dibuka, setiap aksi + hasil + durasi,
+  IP & perangkat (dibaca server).
+- Jejak perubahan (permanen): siapa mengubah apa, nilai lama -> baru.
+- Function & Sistem: panggilan/galat/durasi per Function, jumlah akun & dokumen.
+- Pemakaian Firebase: kuota baca/tulis/hapus harian, panggilan Function bulanan,
+  Storage, tren 30 hari, perkiraan biaya (dari Cloud Monitoring).
+- Akses & Segel: setiap pembukaan modul ini tercatat; log harian disegel hash
+  berantai (perubahan log ketahuan).
+
+==============================================================================
+4. PERAN & HAK AKSES
+==============================================================================
+Kode peran (custom claims): superadmin, keuangan, kepegawaian, umum, koperasi.
+Tanpa peran = Pegawai. Satu orang boleh punya beberapa peran.
+- Pegawai: Portal, Profil, LPJ miliknya, Nomor Surat, Persuratan.
+- Keuangan: seluruh e-Persuratan termasuk MAK, Verifikasi, Arsip & DRPP.
+- Kepegawaian: modul Kepegawaian (data, akun, pejabat, kehadiran, absensi).
+- Umum: Inventory.
+- Koperasi (Manager Koperasi): modul Koperasi.
+- Super Admin: semua hak + Log Developer + atur peran (kecuali dirinya sendiri).
+Peran hanya diubah lewat Function aturPeran. Pemeriksaan di browser hanya untuk
+tampilan; penjaga sebenarnya = firestore.rules, storage.rules, dan Function.
+
+==============================================================================
+5. DATA & PENYIMPANAN
+==============================================================================
+- Acuan struktur satu-satunya: docs/skema-database.md. Penegak: firestore.rules
+  dan storage.rules.
+- 62 koleksi, nama <domain>_<entitas> (mis. lpj_berkas, mak_node, pegawai_ringkas,
+  inventory_saldo, koperasi_jurnal, sistem_log).
+- Konvensi nilai: uang = rupiah bulat; tanggal bisnis = 'YYYY-MM-DD'; waktu
+  kejadian = Timestamp server; tahunAnggaran = angka.
+- Ringkasan/rekap ditulis Function agar layar tidak mengunduh semua data:
+  lpj_ringkas, mak_rekap, inventory_saldo, pegawai_ringkas, pegawai_rekap_hadir,
+  koperasi_rekap.
+- Data keuangan, arsip, persediaan, pegawai, master tidak dihapus fisik:
+  dibatalkan/dinonaktifkan dengan alasan.
+- Dokumen resmi menyimpan salinan beku data orang (nama, NIP, pangkat, jabatan)
+  saat dibuat.
+- Berkas di Storage: hanya JPEG/PNG/PDF, batas ukuran per folder, gambar
+  dikompres di browser; database hanya menyimpan metadata (bukan URL).
+- Setiap kueri daftar wajib memakai limit; rules menolak kueri tanpa limit.
+- Retensi Log Developer: jejak perubahan & anomali permanen; galat 180 hari;
+  aktivitas 90 hari (dihapus otomatis lewat TTL).
+
+==============================================================================
+6. KEAMANAN
+==============================================================================
+- Login hanya e-mail/kata sandi; akun nonaktif ditolak; kata sandi sementara
+  wajib diganti.
+- App Check wajib untuk semua Function di cloud.
+- Rules menolak semua bentuk data lama dan semua penulisan data resmi dari browser.
+- Nomor resmi (LPJ, DRPP, surat, TBR/TBK), realisasi anggaran, akun, peran,
+  penghitung, ringkasan, dan log hanya ditulis Function.
+- Jejak pelaku & waktu selalu dari server (bukan dari isian browser).
+- Pencatatan perubahan dari browser dan dari luar aplikasi (Firebase Console)
+  oleh pemicu server; pelaku tidak bisa dipalsukan.
+- Log Developer: data hanya dibaca lewat Function; wajib ketik ulang kata sandi
+  (berlaku 30 menit, terkunci setelah 10 menit diam); setiap akses tercatat.
+- Header keamanan web di vercel.json (X-Frame-Options, Referrer-Policy, dsb.);
+  CSP masih mode laporan.
+- Data asli tidak boleh masuk kode, contoh, atau proyek dev; contoh memakai data
+  palsu (mis. "Budi Contoh", NIP 000000000000000000).
+- firebase deploy hanya oleh pemilik proyek, selalu dengan --only.
+
+==============================================================================
+7. EFISIENSI & BIAYA
+==============================================================================
+- Paket Firebase: Blaze (bayar sesuai pemakaian). Jatah gratis yang relevan:
+  50.000 baca, 20.000 tulis, 20.000 hapus dokumen per hari; 2 juta panggilan
+  Function per bulan.
+- Pemakaian nyata (pengamatan 12 Nov 2026, proyek dev): ±5.500 baca & ±480 tulis
+  sehari dengan satu pengguna aktif; jauh di bawah jatah gratis.
+- Penghemat utama: ringkasan per berkas/tahun, satu listener bersama per data,
+  simpan otomatis hanya bagian yang berubah, kueri hitung untuk angka tab,
+  cache kuota 15 menit, Log Developer menyegarkan diri tiap 60 detik.
+- Modul Koperasi membaca ±520 dokumen saat pertama dibuka; selama dipakai hanya
+  dokumen yang berubah yang dihitung.
+- Perkiraan biaya bulanan tampil di Log Developer (tarif bisa diatur); tagihan
+  resmi tetap di Google Cloud Console > Billing.
+
+==============================================================================
+8. PENGUJIAN & MUTU KODE
+==============================================================================
+- Uji otomatis di Firebase Emulator (tidak menyentuh cloud):
+  - scripts/uji-rules.mjs: izin/tolak rules Firestore & Storage (±470 kasus).
+  - scripts/uji-lpj.mjs: alur LPJ, DRPP, MAK, nomor surat, Inventory, Koperasi,
+    Log Developer (±260 kasus).
+  - scripts/uji-functions.mjs: akun, peran, pegawai ringkas (53 kasus).
+- CI GitHub Actions di setiap PR: lint, build, audit dependensi, semua uji
+  Emulator. PR digabung hanya bila CI hijau.
+- ESLint harus 0 galat sebelum commit; build harus lolos sebelum PR.
+- Batas modul dijaga ESLint: aplikasi tidak boleh saling mengimpor.
+
+==============================================================================
+9. CARA KERJA TIM (RINGKAS)
+==============================================================================
+- Bekerja di branch fitur/... atau perbaikan/...; tidak pernah push ke main.
+- PR di-squash ke main; perubahan kode bersama wajib disebut di deskripsi PR.
+- Urutan aman: deploy backend (rules/indeks/Function) dulu, baru merge PR,
+  karena Vercel memasang main otomatis.
+- Pesan commit: <jenis>(<modul>): <ringkasan>, mis. perbaikan(lpj): ...
+- Teks antarmuka berbahasa Indonesia; tampilan memakai token warna di
+  src/utils/uiTokens.js; mendukung ponsel & mode gelap.
+
+==============================================================================
+10. DOKUMEN ACUAN DI REPOSITORI
+==============================================================================
+- CLAUDE.md: aturan kerja lengkap & alur bisnis.
+- docs/skema-database.md: struktur data (acuan utama).
+- docs/rencana-keamanan-efisiensi-firebase.md: temuan keamanan K1–K36, E1–E11.
+- docs/rencana-pembersihan-firebase.md: langkah di Console.
+- docs/pengembangan-lokal.md: Emulator & proyek dev.
+- docs/rencana-koperasi.md: rancangan Koperasi.
+- docs/rencana-jejak-sistem.md: rancangan Log Developer.
+- docs/rencana-percepatan.md: code-splitting & percepatan.
+- docs/analisis_fase_2.md: analisis awal.
+
+==============================================================================
+11. RIWAYAT PENGEMBANGAN UTAMA (Pull Request ke main)
+==============================================================================
+- #3   LPJ & Dashboard dibangun ulang sesuai purwarupa.
+- #4   MAK Setup & Nomor Surat sesuai purwarupa admin.
+- #10-#11 Scanner, OCR, rombak alur & Detail LPJ.
+- #17  Kepegawaian: Ulang Tahun, atur ulang sandi.
+- #18  Kegiatan & Kehadiran.
+- #19  Lingkungan dev + Sisa Awal MAK.
+- #20  Dashboard Keuangan (tab Berkas Verifikasi).
+- #21  Koperasi + Log Developer + Rekap Absensi.
+- #22-#23 Tanggal & edit Surat Perintah, gelar pegawai terpisah, deteksi
+          perangkat ganda, perbaikan Log Developer, Scanner impor cepat.
+- #24-#25 Hapus lunak LPJ (tab Terhapus + pulihkan).
+- #26  Percepatan (code-splitting, PDF dimuat saat dibutuhkan).
+- #27-#28 Keuangan & Super Admin bisa mengisi fase berkas siapa pun; isi fase
+          bisa diedit sampai berkas diarsip.
+(Fondasi keamanan & skema baru P0–P8 diterapkan ke produksi 28 Okt 2026.)
+
+==============================================================================
+12. LANGKAH PEMILIK PROYEK YANG MASIH TERBUKA
+==============================================================================
+(Periksa status terbaru sebelum menjalankan; sebagian mungkin sudah dikerjakan.)
+- Jalankan pemisahan gelar di produksi:
+  node functions/scripts/pisahGelarPegawai.js --proyek=produksi --tulis
+  (pratinjau 12 Nov: 83 pegawai, 43 bergelar).
+- Beri akun layanan Function peran roles/monitoring.viewer (produksi & dev) agar
+  halaman Pemakaian Firebase berisi angka.
+- Setelah deploy, cek Log Developer: transaksi biasa tidak boleh memunculkan A8.
+- Beri tahu pegawai bahwa IP & perangkat dicatat untuk keamanan (UU PDP).
+- Hapus folder sisa src/modules/kantin dan berkas lokal berisi data asli
+  (mis. gelar.csv, folder "data setss") dari komputer pengembang.
+
+==============================================================================
+13. UTANG TEKNIS & PEKERJAAN LANJUTAN
+==============================================================================
+- CSP masih mode laporan; perlu ditegakkan setelah semua fitur dicek di produksi.
+- Installer Agen Scanner belum ditandatangani Authenticode.
+- Teks DIPA di template Nota Dinas masih ditulis tetap.
+- PPK/Bendahara yang belum ditetapkan tampil sebagai placeholder di PDF.
+- Pelaksana yang baru dibuatkan akun belum bisa membuka berkas lama sampai berkas
+  itu disimpan lagi.
+- Belum ada halaman 404; konfigurasi .env kosong = halaman putih.
+- ±20–30 peringatan ESLint lama.
+- Log Developer: pemeriksaan rekonsiliasi stok, Inventory, LPJ, dan nomor ganda
+  (R2–R5) belum dibuat.
+- Mesin siaga (minInstances) untuk Function tersibuk belum dipasang.
+- Koperasi: unggah foto bukti, jurnal penutupan tahun & pembagian SHU, buka
+  periode belum ada.
+
+==============================================================================
+14. GLOSARIUM
+==============================================================================
+SSO      = Single Sign-On, satu kali login untuk semua aplikasi.
+LPJ      = Laporan Pertanggungjawaban (berkas keuangan satu kegiatan).
+SP       = Surat Perintah.
+TTE      = Tanda Tangan Elektronik (lewat Srikandi).
+SPD      = Surat Perjalanan Dinas.
+SPBy     = Surat Permintaan Bayar.
+SPB      = Surat Perintah Bayar.
+SPTJM    = Surat Pernyataan Tanggung Jawab Mutlak.
+DRPP     = Daftar Rincian Permintaan Pembayaran (kumpulan LPJ).
+MAK      = Mata Anggaran Kegiatan (kode pembebanan anggaran).
+DIPA     = Daftar Isian Pelaksanaan Anggaran.
+POK      = Petunjuk Operasional Kegiatan.
+KRO      = Klasifikasi Rincian Output.
+PPK      = Pejabat Pembuat Komitmen.
+SAKTI    = Sistem Aplikasi Keuangan Tingkat Instansi (Kemenkeu).
+TBR/TBK  = nomor bukti barang masuk / keluar Inventory.
+SHU      = Sisa Hasil Usaha (Koperasi).
+PHU      = Perhitungan Hasil Usaha (laporan laba rugi Koperasi).
+ATK      = Alat Tulis Kantor.
+Kanim    = Kantor Imigrasi.
+Function = Cloud Function, kode di server Firebase.
+Rules    = firestore.rules / storage.rules, aturan izin akses database/berkas.
+Emulator = tiruan Firebase di komputer lokal untuk uji.
+TTL      = Time To Live, penghapusan otomatis data setelah waktu tertentu.
