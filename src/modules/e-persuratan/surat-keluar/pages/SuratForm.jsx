@@ -29,7 +29,7 @@ import {
 } from '../../makPohon';
 import { daftarTahun } from '../../tahunAnggaran';
 import { useMakTahun } from '../../useMakTahun';
-import { HIERARKI_KODE } from '../data/nomorSuratConfig';
+import { HIERARKI_KODE, labelKode } from '../data/nomorSuratConfig';
 import { useKodeSurat } from '../hooks/useNomorSurat';
 import { terbitkanNomorSurat } from '../services/nomorSurat';
 
@@ -904,8 +904,7 @@ function NomorSuratSearch({ indeks, memuat, value, onChange, disabled, formData,
                   <option value="">-- Pilih {tingkat} --</option>
                   {options.map((opt) => (
                     <option key={opt.id} value={opt.id}>
-                      {opt.kode ? `${opt.kode} - ` : ''}
-                      {opt.name}
+                      {labelKode(opt)}
                     </option>
                   ))}
                 </select>

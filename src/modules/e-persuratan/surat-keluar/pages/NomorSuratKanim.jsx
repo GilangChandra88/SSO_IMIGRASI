@@ -6,15 +6,16 @@
  */
 import React, { useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { FaCog, FaFileAlt, FaListOl, FaPlus, FaSitemap } from 'react-icons/fa';
+import { FaCog, FaFileAlt, FaListOl, FaPlus, FaSitemap, FaUpload } from 'react-icons/fa';
 import StrukturHierarki from '@/components/StrukturHierarki/StrukturHierarki';
 import ToastViewport from '@/components/ToastViewport';
 import { useAuth } from '@/context/AuthContext';
 import { PANJANG } from '@/utils/batas';
 import { pesanGalat } from '@/utils/pesanGalat';
-import { ADMIN, GOLD, T } from '@/utils/uiTokens';
+import { ADMIN, GOLD, STATUS, T } from '@/utils/uiTokens';
 import { ANIM } from '@/utils/animasi';
 import { gulirDanSorot, gulirKeAtas } from '../../gulirPintar';
+import ImporKodeSuratModal from '../components/nomor-surat/ImporKodeSuratModal';
 import PengaturanNomor from '../components/nomor-surat/PengaturanNomor';
 import RegisterNomorSurat from '../components/nomor-surat/RegisterNomorSurat';
 import RiwayatSurat from '../components/nomor-surat/RiwayatSurat';
@@ -41,6 +42,7 @@ export default function NomorSuratKanim() {
   const tabAwal = tabs.some((t) => t.key === location.state?.tab) ? location.state.tab : 'daftar';
   const [tab, setTab] = useState(tabAwal);
   const [formTambah, setFormTambah] = useState(false);
+  const [imporBuka, setImporBuka] = useState(false);
 
   const kode = useKodeSurat();
   const kartuRef = useRef(null);
@@ -143,10 +145,23 @@ export default function NomorSuratKanim() {
                 {tab === 'riwayat' && <RiwayatSurat />}
                 {tab === 'hierarki' && (
                   <>
-                    <p className={`text-[12.5px] leading-[1.6] mb-3.5 ${T.inkMuted}`}>
-                      {HIERARKI_KODE.join(' → ')}. Kode yang sudah dipakai tidak dihapus, hanya
-                      dinonaktifkan.
-                    </p>
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5 mb-3.5">
+                      <p
+                        className={`text-[12.5px] leading-[1.6] min-w-0 flex-[1_1_260px] ${T.inkMuted}`}
+                      >
+                        {HIERARKI_KODE.join(' → ')}. Kode yang sudah dipakai tidak dihapus, hanya
+                        dinonaktifkan.
+                      </p>
+                      <button
+                        type="button"
+                        className={`inline-flex items-center gap-[7px] px-[13px] py-2 rounded-[9px] text-[12.5px] font-bold whitespace-nowrap border cursor-pointer hover:brightness-95 disabled:opacity-55 disabled:cursor-not-allowed ${STATUS.infoBg} ${STATUS.infoInk} ${STATUS.infoBorder} ${ANIM.tekan}`}
+                        onClick={() => setImporBuka(true)}
+                        disabled={kode.memuat}
+                      >
+                        <FaUpload size={11} />
+                        Impor CSV
+                      </button>
+                    </div>
                     {kode.memuat ? (
                       <p className={ADMIN.empty}>Memuat hierarki kode...</p>
                     ) : (
@@ -167,6 +182,9 @@ export default function NomorSuratKanim() {
           )}
         </section>
       </div>
+      {imporBuka && (
+        <ImporKodeSuratModal nodes={kode.nodes} uid={uid} onClose={() => setImporBuka(false)} />
+      )}
       <ToastViewport />
     </div>
   );

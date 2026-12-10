@@ -287,7 +287,7 @@ Baca PG (limit ≤5.000) · buat/ubah **KEU** (+SA) · node tahun anggaran lebih
 | `aktif`, `urutan` |                                     |                |
 | `Audit`           |                                     |                |
 
-Baca PG (limit ≤2.000) · tulis KEU · hapus ditolak: kode yang tidak dipakai lagi dinonaktifkan (`aktif: false`, beserta turunannya) supaya nomor lama tetap terbaca. Pemilih kode hanya menampilkan kode aktif.
+Baca PG (limit ≤2.000) · tulis KEU · hapus ditolak: kode yang tidak dipakai lagi dinonaktifkan (`aktif: false`, beserta turunannya) supaya nomor lama tetap terbaca. Pemilih kode hanya menampilkan kode aktif. **Impor CSV** (tab Hierarki Kode, KEU; kolom `KOP, KODE 1, KETERANGAN KODE 1, … KODE 3, KETERANGAN KODE 3`) menulis lewat rules yang sama dalam batch ≤400: kode dicocokkan per induk + kode (aman diulang), yang baru dibuat dengan id dari browser, yang ada hanya diperbarui `nama` atau diaktifkan kembali.
 
 **`surat_nomor/{id}`** — register semua nomor surat yang terbit. Ditulis **Fn `terbitkanNomorSurat`**, yang **boleh dipanggil semua pegawai aktif**.
 
