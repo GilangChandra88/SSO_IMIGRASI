@@ -95,14 +95,12 @@ export default function RegisterNomorSurat() {
                 </div>
                 <NomorTampil r={r} className="mt-2 text-[13px]" />
                 <p
-                  className={`mt-1.5 text-[13.5px] font-medium leading-[1.5] line-clamp-3 break-words ${T.ink}`}
+                  className={`mt-1.5 text-[13.5px] font-medium leading-[1.5] break-words ${T.ink}`}
                 >
                   {r.perihal}
                 </p>
                 {r.tujuan && (
-                  <p
-                    className={`mt-1 text-[12.5px] leading-[1.5] line-clamp-2 break-words ${T.ink2}`}
-                  >
+                  <p className={`mt-1 text-[12.5px] leading-[1.5] break-words ${T.ink2}`}>
                     <span className={T.inkMuted}>Tujuan: </span>
                     {r.tujuan}
                   </p>
@@ -111,21 +109,20 @@ export default function RegisterNomorSurat() {
             ))}
           </ul>
 
-          {/* Layar lebar: tabel dengan lebar kolom tetap; teks panjang dipotong rapi (lengkap di Lihat) */}
+          {/* Layar lebar: tabel dengan lebar kolom tetap; perihal & tujuan tampil utuh (turun baris) */}
           <div className={`hidden xl:block ${ADMIN.tableWrap}`}>
             <table className={`${ADMIN.table} table-fixed`}>
               <colgroup>
                 <col className="w-[52px]" />
-                <col className="w-[104px]" />
                 <col className="w-[128px]" />
-                <col className="w-[272px]" />
+                <col className="w-[268px]" />
                 <col />
                 <col className="w-[24%]" />
                 <col className="w-[88px]" />
               </colgroup>
               <thead>
                 <tr>
-                  {['No.', 'Tgl', 'Seksi', 'No Surat', 'Perihal', 'Tujuan', 'Aksi'].map((h) => (
+                  {['No.', 'Tgl / Seksi', 'No Surat', 'Perihal', 'Tujuan', 'Aksi'].map((h) => (
                     <th key={h} className={ADMIN.th}>
                       {h}
                     </th>
@@ -141,33 +138,17 @@ export default function RegisterNomorSurat() {
                   >
                     <td className={ADMIN.td}>{r.nomorUrut || '-'}</td>
                     <td className={ADMIN.td}>
-                      <span className={ADMIN.mono}>{formatTanggalNomor(r.tanggal)}</span>
-                    </td>
-                    <td className={ADMIN.td}>
-                      {r.seksi ? (
-                        <span
-                          className={`${ADMIN.tag} max-w-full truncate align-top`}
-                          title={r.seksi}
-                        >
-                          {r.seksi}
-                        </span>
-                      ) : (
-                        '-'
-                      )}
+                      <span className={`${ADMIN.mono} block`}>{formatTanggalNomor(r.tanggal)}</span>
+                      {r.seksi && <span className={`${TAG_TURUN} mt-1.5`}>{r.seksi}</span>}
                     </td>
                     <td className={ADMIN.td}>
                       <NomorTampil r={r} className="text-[12.5px]" />
                     </td>
                     <td className={ADMIN.td}>
-                      <span className="line-clamp-3 break-words leading-[1.5]" title={r.perihal}>
-                        {r.perihal}
-                      </span>
+                      <span className="block break-words leading-[1.55]">{r.perihal}</span>
                     </td>
                     <td className={ADMIN.td}>
-                      <span
-                        className={`line-clamp-3 break-words leading-[1.5] ${T.ink2}`}
-                        title={r.tujuan}
-                      >
+                      <span className={`block break-words leading-[1.55] ${T.ink2}`}>
                         {r.tujuan || '-'}
                       </span>
                     </td>
@@ -200,6 +181,9 @@ export default function RegisterNomorSurat() {
     </>
   );
 }
+
+// Label seksi (gaya ADMIN.tag) yang boleh turun baris bila namanya panjang
+const TAG_TURUN = `inline-block max-w-full break-words text-[10.5px] font-bold tracking-[.02em] px-[9px] py-[3px] rounded-md ${STATUS.infoBg} ${STATUS.infoInk}`;
 
 /** Nomor surat; boleh patah setelah "/" atau "." supaya tidak melebar di layar sempit. */
 function NomorTampil({ r, className = '' }) {
