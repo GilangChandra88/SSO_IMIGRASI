@@ -51,7 +51,10 @@ export default function NomorSuratKanim() {
     if (!nomor) return gulirKeAtas(kartuRef.current);
     setTab('daftar');
     const pilih = `[data-nomor="${CSS.escape(nomor)}"]`;
-    gulirDanSorot(() => kartuRef.current?.querySelector(pilih), { posisi: 'tengah' });
+    // Kartu (ponsel) dan tabel (layar lebar) sama-sama ada di DOM: pilih yang sedang tampil
+    const tampil = () =>
+      [...(kartuRef.current?.querySelectorAll(pilih) || [])].find((el) => el.offsetParent !== null);
+    gulirDanSorot(tampil, { posisi: 'tengah' });
   }
 
   // ─── Hierarki kode (Keuangan) ─────────────────────────────────────────────
@@ -118,7 +121,7 @@ export default function NomorSuratKanim() {
               </div>
 
               <div
-                className={`${ADMIN.seg} w-fit mb-[18px]`}
+                className={`${ADMIN.seg} w-fit max-sm:w-full mb-[18px]`}
                 role="tablist"
                 aria-label="Menu nomor surat"
               >
@@ -128,7 +131,7 @@ export default function NomorSuratKanim() {
                     role="tab"
                     aria-selected={tab === key}
                     key={key}
-                    className={tab === key ? ADMIN.segActive : ADMIN.segBtn}
+                    className={`${tab === key ? ADMIN.segActive : ADMIN.segBtn} max-sm:flex-1 max-sm:justify-center max-sm:px-2 max-sm:[&>svg]:hidden`}
                     onClick={() => setTab(key)}
                   >
                     <Icon size={12} />
