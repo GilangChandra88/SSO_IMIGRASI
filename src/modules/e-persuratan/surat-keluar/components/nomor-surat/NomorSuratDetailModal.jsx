@@ -14,11 +14,11 @@ import { LABEL_SUMBER, formatTanggalNomor, kodeKop, kodeLanjutan } from './nomor
 const waktu = (v) => keDate(v)?.toLocaleString('id-ID') || '-';
 
 /**
- * Jendela "Lihat" satu nomor surat (`surat_nomor`). Keuangan bisa membatalkan nomor yang masih
+ * Jendela "Lihat" satu nomor surat (`surat_nomor`). Umum & Super Admin bisa membatalkan nomor yang masih
  * aktif (wajib alasan); nomor yang batal tidak dipakai ulang.
  */
 export default function NomorSuratDetailModal({ row, onClose }) {
-  const { currentUser, isKeuangan } = useAuth();
+  const { currentUser, isUmum } = useAuth();
   const { semua: pegawai } = usePegawaiRingkas();
   const namaAkun = (uid) => (uid && pegawai.find((p) => p.authUid === uid)?.nama) || '-';
   const [batal, setBatal] = useState(false);
@@ -115,7 +115,7 @@ export default function NomorSuratDetailModal({ row, onClose }) {
           ))}
         </div>
 
-        {isKeuangan && !dibatalkan && !batal && (
+        {isUmum && !dibatalkan && !batal && (
           <button
             type="button"
             className={`inline-flex items-center gap-1.5 mt-3.5 text-[12.5px] font-bold hover:underline ${STATUS.critInk}`}

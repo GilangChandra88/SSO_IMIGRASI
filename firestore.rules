@@ -818,17 +818,18 @@ service cloud.firestore {
     }
 
     // Nomor surat diterbitkan Function terbitkanNomorSurat (boleh dipanggil semua pegawai aktif).
-    // Pembatalan oleh Keuangan (wajib alasan). Keterangan (tanggal di tahun yang sama, seksi,
-    // perihal, tujuan) boleh diubah pemohon nomor atau Keuangan; nomor, kode, dan tahun tetap.
+    // Pembatalan oleh Umum/Super Admin (wajib alasan). Keterangan (tanggal di tahun yang sama,
+    // seksi, perihal, tujuan) boleh diubah pemohon untuk nomornya sendiri dan Umum/Super Admin
+    // untuk semua nomor (keputusan pemilik 2026-12-10); nomor, kode, dan tahun tetap.
     function batalNomorSah() {
-      return keuangan()
+      return umum()
         && berubah().hasOnly(['status', 'alasanBatal', 'dibatalkanPada', 'dibatalkanOleh', 'diubahPada', 'diubahOleh'])
         && baru().status == 'batal'
         && teksIsi(baru().alasanBatal, 300)
         && baru().dibatalkanOleh == uid() && baru().dibatalkanPada == request.time;
     }
     function keteranganNomorSah() {
-      return (keuangan() || lama().dibuatOleh == uid())
+      return (umum() || lama().dibuatOleh == uid())
         && lama().sumber in ['register', 'form']
         && berubah().hasOnly(['tanggal', 'seksi', 'perihal', 'tujuan', 'diubahPada', 'diubahOleh'])
         && tanggal(baru().tanggal) && baru().tanggal.matches(string(lama().tahun) + '-.*')

@@ -37,10 +37,10 @@ export const LABEL_SUMBER = Object.freeze({
 });
 
 /**
- * Keterangan nomor boleh diubah pemohon atau Keuangan selama belum batal; nomor SP Srikandi tidak
+ * Keterangan nomor boleh diubah pemohon atau Umum/Super Admin selama belum batal; nomor SP Srikandi tidak
  * (sama dengan firestore.rules).
  */
-export const bolehUbahNomor = (row, { uid, isKeuangan }) =>
+export const bolehUbahNomor = (row, { uid, isUmum }) =>
   row.status === 'aktif' &&
   ['register', 'form'].includes(row.sumber) &&
-  (isKeuangan || (!!uid && row.dibuatOleh === uid));
+  (isUmum || (!!uid && row.dibuatOleh === uid));
