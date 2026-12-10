@@ -60,6 +60,15 @@ export default function AppModule() {
             <FaHome size={16} className="shrink-0" />
             <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Dashboard</span>
           </Link>
+          {/* Semua pegawai bisa meminta nomor surat; tab Hierarki & Pengaturan khusus Keuangan */}
+          <Link
+            to="/e-persuratan/nomor-surat-kanim"
+            title="Nomor Surat"
+            className={navItemClass(path === '/e-persuratan/nomor-surat-kanim')}
+          >
+            <FaFileAlt size={16} className="shrink-0" />
+            <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Nomor Surat</span>
+          </Link>
         </div>
       </div>
 
@@ -104,7 +113,7 @@ export default function AppModule() {
         </div>
       </div>
 
-      {/* Menu PENGATURAN: Persuratan & Nomor Surat untuk semua pegawai, MAK khusus Keuangan */}
+      {/* Menu PENGATURAN: Persuratan untuk semua pegawai, MAK khusus Keuangan */}
       <div>
         {(!isCollapsed || window.innerWidth < 768) && (
           <p
@@ -121,15 +130,6 @@ export default function AppModule() {
           >
             <FaEnvelope size={16} className="shrink-0" />
             <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Persuratan</span>
-          </Link>
-          {/* Semua pegawai bisa meminta nomor surat; tab Hierarki & Pengaturan khusus Keuangan */}
-          <Link
-            to="/e-persuratan/nomor-surat-kanim"
-            title="Nomor Surat"
-            className={navItemClass(path === '/e-persuratan/nomor-surat-kanim')}
-          >
-            <FaFileAlt size={16} className="shrink-0" />
-            <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Nomor Surat</span>
           </Link>
           {(isSuperAdmin || isKeuangan) && (
             <Link
