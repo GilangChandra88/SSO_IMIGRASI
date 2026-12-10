@@ -3,16 +3,24 @@
 // Tingkat kode surat (`surat_kode.tingkat` 0–3), sama dengan SuratForm
 export const HIERARKI_KODE = ['KOP', 'Kode surat 1', 'Kode surat 2', 'Kode surat 3'];
 
-/** Kode tiap tingkat yang terisi, digabung titik (awal nomor surat SuratForm). */
-export const prefixKode = (kodeList) =>
-  kodeList
-    .map((k) => k.kode)
+/**
+ * Awal nomor surat: KOP + "/" + Kode surat 1–3 digabung titik (mis. WIM.20.IMI.3/UM.02.01).
+ * Sama dengan Function `terbitkanNomorSurat`.
+ */
+export const prefixKode = ([kop, ...lanjut] = []) =>
+  [
+    kop?.kode,
+    lanjut
+      .map((k) => k.kode)
+      .filter(Boolean)
+      .join('.'),
+  ]
     .filter(Boolean)
-    .join('.');
+    .join('/');
 
-/** Format nomor sama dengan SuratForm: prefix kode + "-" + nomor urut 4 digit. */
+/** Format nomor: prefix kode + "/" + nomor urut 4 digit (mis. WIM.20.IMI.3/UM.02.01/0003). */
 export const formatNomorSurat = (kodeList, urut) =>
-  `${prefixKode(kodeList)}-${String(urut).padStart(4, '0')}`;
+  `${prefixKode(kodeList)}/${String(urut).padStart(4, '0')}`;
 
 /**
  * Label pilihan kode surat: "KODE - Nama". Nama yang hanya mengulang kodenya (mis. KOP hasil

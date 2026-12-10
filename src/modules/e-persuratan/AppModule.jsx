@@ -4,7 +4,6 @@ import {
   FaHome,
   FaSitemap,
   FaFileAlt,
-  FaEnvelope,
   FaFolderOpen,
   FaHistory,
   FaArchive,
@@ -15,7 +14,7 @@ import { useAuth } from '@/context/AuthContext';
 import AppLayout from '@/layouts/AppLayout';
 import TransisiHalaman from './TransisiHalaman';
 import { Dashboard } from './dashboard';
-import { PersuratanPage, SuratForm, NomorSuratKanim } from './surat-keluar';
+import { NomorSuratKanim } from './surat-keluar';
 import { LPJPage, ArsipPage, VerifikasiPage } from './lpj';
 import { MakSetup, MakHistory } from './data-master';
 import { ScannerPage } from './scanner';
@@ -113,25 +112,17 @@ export default function AppModule() {
         </div>
       </div>
 
-      {/* Menu PENGATURAN: Persuratan untuk semua pegawai, MAK khusus Keuangan */}
-      <div>
-        {(!isCollapsed || window.innerWidth < 768) && (
-          <p
-            className={`px-4 text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-widest ${isCollapsed ? 'md:hidden' : ''}`}
-          >
-            Pengaturan
-          </p>
-        )}
-        <div className="space-y-1">
-          <Link
-            to="/e-persuratan/persuratan"
-            title="Persuratan"
-            className={navItemClass(isActive('/e-persuratan/persuratan'))}
-          >
-            <FaEnvelope size={16} className="shrink-0" />
-            <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Persuratan</span>
-          </Link>
-          {(isSuperAdmin || isKeuangan) && (
+      {/* Menu PENGATURAN: MAK khusus Keuangan */}
+      {(isSuperAdmin || isKeuangan) && (
+        <div>
+          {(!isCollapsed || window.innerWidth < 768) && (
+            <p
+              className={`px-4 text-[10px] font-bold text-slate-500 mb-2 uppercase tracking-widest ${isCollapsed ? 'md:hidden' : ''}`}
+            >
+              Pengaturan
+            </p>
+          )}
+          <div className="space-y-1">
             <Link
               to="/e-persuratan/mak-setup"
               title="MAK Setup"
@@ -140,8 +131,6 @@ export default function AppModule() {
               <FaSitemap size={16} className="shrink-0" />
               <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>MAK Setup</span>
             </Link>
-          )}
-          {(isSuperAdmin || isKeuangan) && (
             <Link
               to="/e-persuratan/mak-history"
               title="History MAK"
@@ -150,9 +139,9 @@ export default function AppModule() {
               <FaHistory size={16} className="shrink-0" />
               <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>History MAK</span>
             </Link>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Menu PENGEMBANGAN (fitur yang masih dikembangkan) */}
       {(isSuperAdmin || isKeuangan) && (
@@ -190,8 +179,11 @@ export default function AppModule() {
       <TransisiHalaman>
         <Routes>
           <Route path="/" element={<Dashboard />} />
-          <Route path="/persuratan" element={<PersuratanPage />} />
-          <Route path="/persuratan/form/:suratId" element={<SuratForm />} />
+          {/* Halaman Persuratan sudah dihapus; tautan lama diarahkan ke Nomor Surat */}
+          <Route
+            path="/persuratan/*"
+            element={<Navigate to="/e-persuratan/nomor-surat-kanim" replace />}
+          />
           <Route path="/lpj" element={<LPJPage />} />
           <Route path="/lpj/:packId" element={<LPJPage />} />
           <Route path="/arsip/*" element={<ArsipPage />} />

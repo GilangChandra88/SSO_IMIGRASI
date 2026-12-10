@@ -29,7 +29,7 @@ import { definition as laporan } from './Laporan/definition';
 import { definition as lampiran } from './Lampiran/definition';
 
 // ─── Daftar semua surat yang terdaftar ────────────────────────────────────────
-// Urutan = urutan tampil di CardView & flow (kiri ke kanan, atas ke bawah)
+// Urutan definisi (dulu urutan tampil halaman Persuratan yang sudah dihapus)
 export const SURAT_REGISTRY = [
   // — Workflow: Perjalanan Dinas —
   suratPerintah, // 1. SP → trigger SPD

@@ -8,7 +8,7 @@ import { daftarTahun } from '../../../tahunAnggaran';
 import { useDaftarNomor } from '../../hooks/useNomorSurat';
 import EditNomorSuratModal from './EditNomorSuratModal';
 import NomorSuratDetailModal from './NomorSuratDetailModal';
-import { bolehUbahNomor, formatTanggalNomor, kodeKop, kodeLanjutan } from './nomorSuratTampil';
+import { bolehUbahNomor, formatTanggalNomor } from './nomorSuratTampil';
 
 /**
  * Daftar nomor surat (tabel NomorSuratPage purwarupa): register satu tahun (`surat_nomor`, sumber
@@ -62,20 +62,10 @@ export default function RegisterNomorSurat() {
       </div>
 
       <div className={ADMIN.tableWrap}>
-        <table className={`${ADMIN.table} min-w-[940px]`}>
+        <table className={`${ADMIN.table} min-w-[780px]`}>
           <thead>
             <tr>
-              {[
-                'No.',
-                'Tgl',
-                'Seksi',
-                'KOP',
-                'Kode Surat',
-                'No Surat',
-                'Perihal',
-                'Tujuan',
-                'Aksi',
-              ].map((h) => (
+              {['No.', 'Tgl', 'Seksi', 'No Surat', 'Perihal', 'Tujuan', 'Aksi'].map((h) => (
                 <th key={h} className={ADMIN.th}>
                   {h}
                 </th>
@@ -85,13 +75,13 @@ export default function RegisterNomorSurat() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} className={ADMIN.emptyRow}>
+                <td colSpan={7} className={ADMIN.emptyRow}>
                   Memuat data...
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={9} className={ADMIN.emptyRow}>
+                <td colSpan={7} className={ADMIN.emptyRow}>
                   {rows.length === 0
                     ? `Belum ada nomor surat tahun ${tahun}. Klik "Tambah Nomor Surat" untuk membuat.`
                     : 'Tidak ada data yang cocok.'}
@@ -112,12 +102,6 @@ export default function RegisterNomorSurat() {
                     </td>
                     <td className={ADMIN.td}>
                       {r.seksi ? <span className={ADMIN.tag}>{r.seksi}</span> : '-'}
-                    </td>
-                    <td className={ADMIN.td}>
-                      <span className={ADMIN.mono}>{kodeKop(r)}</span>
-                    </td>
-                    <td className={ADMIN.td}>
-                      <span className={ADMIN.mono}>{kodeLanjutan(r)}</span>
                     </td>
                     <td className={ADMIN.td}>
                       <span
