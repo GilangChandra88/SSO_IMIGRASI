@@ -18,9 +18,12 @@ export const prefixKode = ([kop, ...lanjut] = []) =>
     .filter(Boolean)
     .join('/');
 
-/** Format nomor: prefix kode + "/" + nomor urut 4 digit (mis. WIM.20.IMI.3/UM.02.01/0003). */
-export const formatNomorSurat = (kodeList, urut) =>
-  `${prefixKode(kodeList)}/${String(urut).padStart(4, '0')}`;
+/**
+ * Format nomor: prefix kode + "/" + nomor urut 4 digit + "/" + tahun surat
+ * (mis. WIM.20.IMI.3/UM.02.01/0003/2026). Nomor urut mulai lagi dari 1 tiap tahun surat.
+ */
+export const formatNomorSurat = (kodeList, urut, tahun) =>
+  `${prefixKode(kodeList)}/${String(urut).padStart(4, '0')}/${tahun || '…'}`;
 
 /**
  * Label pilihan kode surat: "KODE - Nama". Nama yang hanya mengulang kodenya (mis. KOP hasil

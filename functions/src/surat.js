@@ -1,7 +1,7 @@
 /**
  * Persuratan (docs/skema-database.md §5.4): nomor surat hanya diterbitkan Function supaya tidak
  * ganda atau mundur. Nomor = KOP + "/" + Kode surat 1–3 digabung titik + "/" + nomor urut 4 digit
- * (`surat_kode`, mis. WIM.20.IMI.3/UM.02.01/0003). Nomor urut mulai ulang tiap tahun (keputusan D4): penghitung
+ * + "/" + tahun surat (`surat_kode`, mis. WIM.20.IMI.3/UM.02.01/0003/2026). Nomor urut mulai ulang tiap tahun (keputusan D4): penghitung
  * `sistem_penghitung/surat_{tahun}` menurut tahun tanggal surat.
  */
 
@@ -25,9 +25,12 @@ const MAKS_TINGKAT = 4; // KOP, Kode surat 1, 2, 3
 const SUMBER_PEGAWAI = ['register', 'form']; // memakai penghitung kantor
 
 const penghitungRef = (tahun) => db.collection(KOLEKSI.sistemPenghitung).doc(`surat_${tahun}`);
-/** "KOP/Kode1.Kode2.Kode3/0001", mis. WIM.20.IMI.3/UM.02.01/0003 (tanpa Kode 1: KOP/0001). */
-const nomorDari = ([kop, ...lanjut], urut) =>
-  [kop.kode, lanjut.map((k) => k.kode).join('.'), String(urut).padStart(4, '0')]
+/**
+ * "KOP/Kode1.Kode2.Kode3/0001/tahun", mis. WIM.20.IMI.3/UM.02.01/0003/2026 (tanpa Kode 1:
+ * KOP/0001/2026). Tahun = tahun tanggal surat, sama dengan penghitung nomor urutnya.
+ */
+const nomorDari = ([kop, ...lanjut], urut, tahun) =>
+  [kop.kode, lanjut.map((k) => k.kode).join('.'), String(urut).padStart(4, '0'), String(tahun)]
     .filter(Boolean)
     .join('/');
 
@@ -93,7 +96,7 @@ exports.terbitkanNomorSurat = callable('terbitkanNomorSurat', async (req) => {
     const kode = await rantaiKode(tx, d.kodeIds);
     const hitung = await tx.get(penghitungRef(tahun));
     const urut = (hitung.exists ? Number(hitung.get('nilai')) || 0 : 0) + 1;
-    const nomor = nomorDari(kode, urut);
+    const nomor = nomorDari(kode, urut, tahun);
     tx.set(penghitungRef(tahun), { nilai: urut, diubahPada: FieldValue.serverTimestamp() });
     tx.create(ref, {
       nomor,
