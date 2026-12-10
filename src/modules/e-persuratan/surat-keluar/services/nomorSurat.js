@@ -65,6 +65,49 @@ export async function nonaktifkanKodeSurat(ids, uid) {
   }
 }
 
+/** Id dokumen kode surat baru (dibuat di browser agar induk & anak bisa ditulis sekaligus). */
+export const idKodeSuratBaru = () => doc(kolKode()).id;
+
+const UKURAN_BATCH = 400; // < 500 tulis per batch Firestore
+
+/**
+ * Simpan hasil Impor CSV (`rencanaImporKode`): kode baru lalu perubahan nama/status, per batch
+ * ≤400 tulis. Rules sama dengan tambah/ubah manual (Keuangan). Batch yang sudah tersimpan tetap
+ * tersimpan bila batch berikutnya gagal; impor ulang berkas yang sama melanjutkan sisanya.
+ * @param {{ baru: object[], ubah: [string, object][] }} rencana
+ * @param {(selesai: number, total: number) => void} [onProgres]
+ */
+export async function imporKodeSurat({ baru, ubah }, uid, onProgres) {
+  const tulis = [
+    ...baru.map(
+      ({ id, kode, nama, tingkat, indukId }) =>
+        (b) =>
+          b.set(doc(kolKode(), id), {
+            kode,
+            nama,
+            tingkat,
+            indukId: indukId ?? null,
+            aktif: true,
+            urutan: 0,
+            ...jejakBuat(uid),
+          }),
+    ),
+    ...ubah.map(
+      ([id, perubahan]) =>
+        (b) =>
+          b.update(doc(kolKode(), id), { ...perubahan, ...jejakUbah(uid) }),
+    ),
+  ];
+  onProgres?.(0, tulis.length);
+  for (let i = 0; i < tulis.length; i += UKURAN_BATCH) {
+    const batch = writeBatch(db);
+    tulis.slice(i, i + UKURAN_BATCH).forEach((f) => f(batch));
+    await batch.commit();
+    onProgres?.(Math.min(i + UKURAN_BATCH, tulis.length), tulis.length);
+  }
+  return tulis.length;
+}
+
 // ─── Register nomor surat ───────────────────────────────────────────────────
 
 export const refPenghitungSurat = (tahun) => doc(db, KOLEKSI.sistemPenghitung, `surat_${tahun}`);

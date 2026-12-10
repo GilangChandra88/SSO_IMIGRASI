@@ -1,6 +1,6 @@
 import React from 'react';
 import { ADMIN, T } from '@/utils/uiTokens';
-import { HIERARKI_KODE } from '../../data/nomorSuratConfig';
+import { HIERARKI_KODE, labelKode } from '../../data/nomorSuratConfig';
 
 /**
  * Pilihan kode surat bertingkat (KOP → Kode surat 1 → 2 → 3) dari hierarki kode (`indeks` hanya
@@ -15,6 +15,7 @@ export default function PilihKodeSurat({ indeks, value, onChange, error }) {
         const opsi = i === 0 || induk ? indeks.anakDari(induk) : [];
         const mati = (i > 0 && !induk) || opsi.length === 0;
         const kosong = error && !mati && !value[i];
+        const terpilih = value[i] ? indeks.byId.get(value[i]) : null;
         return (
           <div key={tingkat}>
             <label
@@ -27,6 +28,8 @@ export default function PilihKodeSurat({ indeks, value, onChange, error }) {
               id={`kode-${i}`}
               className={kosong ? ADMIN.inputErr : ADMIN.input}
               aria-invalid={kosong || undefined}
+              // Nama panjang terpotong di kotak pilihan: teks lengkap tampil saat kursor diarahkan
+              title={terpilih ? labelKode(terpilih) : undefined}
               value={value[i] || ''}
               disabled={mati}
               onChange={(e) => onChange([...value.slice(0, i), e.target.value].filter(Boolean))}
@@ -34,7 +37,7 @@ export default function PilihKodeSurat({ indeks, value, onChange, error }) {
               <option value="">{mati ? '—' : `Pilih ${tingkat}`}</option>
               {opsi.map((n) => (
                 <option key={n.id} value={n.id}>
-                  {n.kode ? `${n.kode} - ${n.name}` : n.name}
+                  {labelKode(n)}
                 </option>
               ))}
             </select>
