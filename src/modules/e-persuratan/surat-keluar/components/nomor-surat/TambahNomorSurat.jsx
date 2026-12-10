@@ -36,8 +36,8 @@ export default function TambahNomorSurat({ indeks, onKembali }) {
   const kodeLengkap = !!ujung && indeks.anakDari(ujung.id).length === 0;
   const pratinjau = kodeList.length
     ? kodeLengkap
-      ? formatNomorSurat(kodeList, terakhir + 1)
-      : `${prefixKode(kodeList)}-…`
+      ? formatNomorSurat(kodeList, terakhir + 1, tahun)
+      : `${prefixKode(kodeList)}/…/${tahun || '…'}`
     : 'Pilih kode surat';
 
   const kosong = (nilai) => cekKosong && !String(nilai).trim();

@@ -1,12 +1,12 @@
 /**
  * Penomoran Surat Kanim Buleleng (NomorSuratPage purwarupa admin): tab Daftar Nomor (register),
- * Riwayat Surat (nomor dari form surat & SP Srikandi), Hierarki Kode, dan Pengaturan nomor urut.
+ * Hierarki Kode, dan Pengaturan nomor urut.
  * Semua pegawai bisa meminta nomor (Function terbitkanNomorSurat); Hierarki Kode dan Pengaturan
  * hanya untuk Keuangan/Super Admin (ditegakkan rules & Function).
  */
 import React, { useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { FaCog, FaFileAlt, FaListOl, FaPlus, FaSitemap, FaUpload } from 'react-icons/fa';
+import { FaCog, FaListOl, FaPlus, FaSitemap, FaUpload } from 'react-icons/fa';
 import StrukturHierarki from '@/components/StrukturHierarki/StrukturHierarki';
 import ToastViewport from '@/components/ToastViewport';
 import { useAuth } from '@/context/AuthContext';
@@ -18,7 +18,6 @@ import { gulirDanSorot, gulirKeAtas } from '../../gulirPintar';
 import ImporKodeSuratModal from '../components/nomor-surat/ImporKodeSuratModal';
 import PengaturanNomor from '../components/nomor-surat/PengaturanNomor';
 import RegisterNomorSurat from '../components/nomor-surat/RegisterNomorSurat';
-import RiwayatSurat from '../components/nomor-surat/RiwayatSurat';
 import TambahNomorSurat from '../components/nomor-surat/TambahNomorSurat';
 import { HIERARKI_KODE } from '../data/nomorSuratConfig';
 import { useKodeSurat } from '../hooks/useNomorSurat';
@@ -26,7 +25,6 @@ import { nonaktifkanKodeSurat, tambahKodeSurat, ubahKodeSurat } from '../service
 
 const TABS = [
   { key: 'daftar', label: 'Daftar Nomor', icon: FaListOl },
-  { key: 'riwayat', label: 'Riwayat Surat', icon: FaFileAlt },
   { key: 'hierarki', label: 'Hierarki Kode', icon: FaSitemap, keuangan: true },
   { key: 'pengaturan', label: 'Pengaturan', icon: FaCog, keuangan: true },
 ];
@@ -142,7 +140,6 @@ export default function NomorSuratKanim() {
               {/* Isi tab dipasang ulang (key) agar memudar naik setiap ganti tab */}
               <div key={tab} className={ANIM.muncul}>
                 {tab === 'daftar' && <RegisterNomorSurat />}
-                {tab === 'riwayat' && <RiwayatSurat />}
                 {tab === 'hierarki' && (
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5 mb-3.5">

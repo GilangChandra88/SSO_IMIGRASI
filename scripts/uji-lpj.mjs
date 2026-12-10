@@ -985,7 +985,7 @@ const minta = (ubah = {}, token = T0.pg) =>
 r = await minta();
 cek(
   'pegawai menerbitkan nomor register',
-  r.hasil?.nomor === 'W20.IMI.1.UM.01-0001' && r.hasil?.nomorUrut === 1,
+  r.hasil?.nomor === `W20.IMI.1/UM.01/0001/${T}` && r.hasil?.nomorUrut === 1,
   JSON.stringify(r),
 );
 const n1 = await baca('owner', `surat_nomor/${r.hasil?.id}`);
@@ -999,7 +999,11 @@ cek(
   JSON.stringify(n1),
 );
 r = await minta();
-cek('nomor berikutnya berurutan', r.hasil?.nomor === 'W20.IMI.1.UM.01-0002', JSON.stringify(r));
+cek(
+  'nomor berikutnya berurutan',
+  r.hasil?.nomor === `W20.IMI.1/UM.01/0002/${T}`,
+  JSON.stringify(r),
+);
 cek(
   'kode belum sampai tingkat terakhir ditolak',
   (await minta({ kodeIds: ['K0', 'K1'] })).galat === 'FAILED_PRECONDITION',
@@ -1026,7 +1030,7 @@ cek(
 r = await minta({ tanggal: `${T + 1}-01-02` });
 cek(
   'tahun berikutnya mulai lagi dari 0001',
-  r.hasil?.nomor === 'W20.IMI.1.UM.01-0001',
+  r.hasil?.nomor === `W20.IMI.1/UM.01/0001/${T + 1}`,
   JSON.stringify(r),
 );
 const atur = (data, token) => panggil('aturPenghitung', data, token);
