@@ -12,10 +12,10 @@ import { bolehUbahNomor, formatTanggalNomor } from './nomorSuratTampil';
 
 /**
  * Daftar nomor surat (tabel NomorSuratPage purwarupa): register satu tahun (`surat_nomor`, sumber
- * register), cari, Lihat/Edit. Edit untuk pemohon nomor atau Keuangan selama nomor belum batal.
+ * register), cari, Lihat/Edit. Edit untuk pemohon nomor atau Umum/Super Admin selama nomor belum batal.
  */
 export default function RegisterNomorSurat() {
-  const { currentUser, isKeuangan } = useAuth();
+  const { currentUser, isUmum } = useAuth();
   const uid = currentUser?.uid || '';
   const [search, setSearch] = useState('');
   const [tahun, setTahun] = useState(tahunIni);
@@ -85,13 +85,7 @@ export default function RegisterNomorSurat() {
                     <span className={ADMIN.mono}>{formatTanggalNomor(r.tanggal)}</span>
                     {r.seksi && <span className={ADMIN.tag}>{r.seksi}</span>}
                   </div>
-                  <AksiBaris
-                    r={r}
-                    uid={uid}
-                    isKeuangan={isKeuangan}
-                    onLihat={setLihat}
-                    onEdit={setEdit}
-                  />
+                  <AksiBaris r={r} uid={uid} isUmum={isUmum} onLihat={setLihat} onEdit={setEdit} />
                 </div>
                 <NomorTampil r={r} className="mt-2 text-[13px]" />
                 <p
@@ -156,7 +150,7 @@ export default function RegisterNomorSurat() {
                       <AksiBaris
                         r={r}
                         uid={uid}
-                        isKeuangan={isKeuangan}
+                        isUmum={isUmum}
                         onLihat={setLihat}
                         onEdit={setEdit}
                       />
@@ -213,7 +207,7 @@ function NomorTampil({ r, className = '' }) {
 }
 
 /** Tombol Lihat & Edit satu nomor. */
-function AksiBaris({ r, uid, isKeuangan, onLihat, onEdit }) {
+function AksiBaris({ r, uid, isUmum, onLihat, onEdit }) {
   return (
     <div className="flex gap-1.5 shrink-0">
       <button
@@ -225,7 +219,7 @@ function AksiBaris({ r, uid, isKeuangan, onLihat, onEdit }) {
       >
         <FaEye size={13} />
       </button>
-      {bolehUbahNomor(r, { uid, isKeuangan }) && (
+      {bolehUbahNomor(r, { uid, isUmum }) && (
         <button
           type="button"
           className={ADMIN.rowBtn}

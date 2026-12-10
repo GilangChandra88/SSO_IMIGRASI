@@ -301,7 +301,7 @@ Baca PG (limit ≤2.000) · tulis KEU · hapus ditolak: kode yang tidak dipakai 
 | `status`, `alasanBatal`, `dibatalkanPada`, `dibatalkanOleh` |                                                                                         |
 | `Audit`                                                     |                                                                                         |
 
-Nomor = KOP + `/` + Kode surat 1–3 digabung titik + `/` + `nomorUrut` 4 digit + `/` + tahun surat (mis. `WIM.20.IMI.3/UM.02.01/0003/2026`). Baca PG (limit ≤100) · klien tidak bisa membuat · KEU membatalkan (`status: 'batal'` + alasan; nomor tidak dipakai ulang) · pemohon (`dibuatOleh`) atau KEU mengubah keterangan `tanggal` (tahun sama), `seksi`, `perihal`, `tujuan` selama aktif, kecuali sumber `srikandi` · hapus ditolak.
+Nomor = KOP + `/` + Kode surat 1–3 digabung titik + `/` + `nomorUrut` 4 digit + `/` + tahun surat (mis. `WIM.20.IMI.3/UM.02.01/0003/2026`). Baca PG (limit ≤100) · klien tidak bisa membuat · UM (+ SA) membatalkan (`status: 'batal'` + alasan; nomor tidak dipakai ulang) · pemohon (`dibuatOleh`) atau UM (+ SA) mengubah keterangan `tanggal` (tahun sama), `seksi`, `perihal`, `tujuan` selama aktif, kecuali sumber `srikandi` · hapus ditolak.
 
 ### 5.5 Inventory
 

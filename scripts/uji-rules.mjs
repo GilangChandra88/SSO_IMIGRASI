@@ -1204,9 +1204,19 @@ await cek(
   ]),
 );
 await cek(
-  'Keuangan mengubah keterangan nomor',
-  true,
+  'Keuangan mengubah keterangan nomor milik orang lain',
+  false,
   ubah(U.keu, 'surat_nomor/N1', { seksi: 'Keuangan', diubahOleh: 'uKEU' }, ['diubahPada']),
+);
+await cek(
+  'Umum mengubah keterangan nomor milik orang lain',
+  true,
+  ubah(U.um, 'surat_nomor/N1', { seksi: 'Umum', diubahOleh: 'uUM' }, ['diubahPada']),
+);
+await cek(
+  'Super Admin mengubah keterangan nomor milik orang lain',
+  true,
+  ubah(U.sa, 'surat_nomor/N1', { seksi: 'Tata Usaha', diubahOleh: 'uSA' }, ['diubahPada']),
 );
 await cek(
   'mengubah keterangan nomor SP Srikandi',
@@ -1224,8 +1234,8 @@ await cek(
   ),
 );
 await cek(
-  'Keuangan membatalkan nomor dengan alasan',
-  true,
+  'Keuangan membatalkan nomor',
+  false,
   ubah(
     U.keu,
     'surat_nomor/N1',
@@ -1234,9 +1244,19 @@ await cek(
   ),
 );
 await cek(
+  'Umum membatalkan nomor dengan alasan',
+  true,
+  ubah(
+    U.um,
+    'surat_nomor/N1',
+    { status: 'batal', alasanBatal: 'salah ketik', dibatalkanOleh: 'uUM', diubahOleh: 'uUM' },
+    ['dibatalkanPada', 'diubahPada'],
+  ),
+);
+await cek(
   'mengubah keterangan nomor yang sudah batal',
   false,
-  ubah(U.keu, 'surat_nomor/N1', { perihal: 'Lagi', diubahOleh: 'uKEU' }, ['diubahPada']),
+  ubah(U.um, 'surat_nomor/N1', { perihal: 'Lagi', diubahOleh: 'uUM' }, ['diubahPada']),
 );
 await cek(
   'Super Admin menulis penghitung',
