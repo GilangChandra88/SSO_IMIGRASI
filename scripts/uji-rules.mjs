@@ -1271,10 +1271,28 @@ await cek(
 await cek('pegawai membaca penghitung lain', false, ambil(U.pg, `sistem_penghitung/lpj_${TAHUN}`));
 await cek('Super Admin membaca penghitung', true, ambil(U.sa, `sistem_penghitung/lpj_${TAHUN}`));
 await cek(
-  'Keuangan membuat kode surat tingkat KOP',
-  true,
+  'Keuangan membuat kode surat',
+  false,
   buat(
     U.keu,
+    'surat_kode/K5',
+    {
+      kode: 'W20.IMI.2',
+      nama: 'Kanim Lain',
+      tingkat: 0,
+      indukId: null,
+      aktif: true,
+      urutan: 0,
+      ...audit('uKEU'),
+    },
+    AUDIT,
+  ),
+);
+await cek(
+  'Umum membuat kode surat tingkat KOP',
+  true,
+  buat(
+    U.um,
     'surat_kode/K0',
     {
       kode: 'W20.IMI.1',
@@ -1283,7 +1301,7 @@ await cek(
       indukId: null,
       aktif: true,
       urutan: 0,
-      ...audit('uKEU'),
+      ...audit('uUM'),
     },
     AUDIT,
   ),
@@ -1310,7 +1328,7 @@ await cek(
   'kode surat dengan karakter tidak sah',
   false,
   buat(
-    U.keu,
+    U.um,
     'surat_kode/K2',
     {
       kode: 'UM 01',
@@ -1319,22 +1337,27 @@ await cek(
       indukId: 'K0',
       aktif: true,
       urutan: 0,
-      ...audit('uKEU'),
+      ...audit('uUM'),
     },
     AUDIT,
   ),
 );
 await cek(
-  'Keuangan menonaktifkan kode surat',
-  true,
-  ubah(U.keu, 'surat_kode/K0', { aktif: false, diubahOleh: 'uKEU' }, ['diubahPada']),
+  'Keuangan mengubah kode surat',
+  false,
+  ubah(U.keu, 'surat_kode/K0', { nama: 'Ganti', diubahOleh: 'uKEU' }, ['diubahPada']),
 );
 await cek(
-  'Keuangan memindahkan induk kode surat',
-  false,
-  ubah(U.keu, 'surat_kode/K0', { tingkat: 1, indukId: 'K9', diubahOleh: 'uKEU' }, ['diubahPada']),
+  'Umum menonaktifkan kode surat',
+  true,
+  ubah(U.um, 'surat_kode/K0', { aktif: false, diubahOleh: 'uUM' }, ['diubahPada']),
 );
-await cek('Keuangan menghapus kode surat', false, hapusDok(U.keu, 'surat_kode/K0'));
+await cek(
+  'Umum memindahkan induk kode surat',
+  false,
+  ubah(U.um, 'surat_kode/K0', { tingkat: 1, indukId: 'K9', diubahOleh: 'uUM' }, ['diubahPada']),
+);
+await cek('Umum menghapus kode surat', false, hapusDok(U.um, 'surat_kode/K0'));
 
 // ── Inventory ─────────────────────────────────────────────────────────────
 await cek(

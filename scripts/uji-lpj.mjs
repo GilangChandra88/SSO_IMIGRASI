@@ -1039,17 +1039,21 @@ cek(
   (await atur({ tahun: T, nilai: 50, alasan: 'uji' }, T0.pg)).galat === 'PERMISSION_DENIED',
 );
 cek(
+  'Keuangan mengatur penghitung ditolak',
+  (await atur({ tahun: T, nilai: 50, alasan: 'uji' }, T0.keu)).galat === 'PERMISSION_DENIED',
+);
+cek(
   'penghitung tidak boleh di bawah nomor yang sudah terbit',
-  (await atur({ tahun: T, nilai: 1, alasan: 'uji' }, T0.keu)).galat === 'FAILED_PRECONDITION',
+  (await atur({ tahun: T, nilai: 1, alasan: 'uji' }, T0.um)).galat === 'FAILED_PRECONDITION',
 );
 cek(
   'mengatur penghitung tanpa alasan ditolak',
-  (await atur({ tahun: T, nilai: 120, alasan: '' }, T0.keu)).galat === 'INVALID_ARGUMENT',
+  (await atur({ tahun: T, nilai: 120, alasan: '' }, T0.um)).galat === 'INVALID_ARGUMENT',
 );
-r = await atur({ tahun: T, nilai: 120, alasan: 'Lanjut dari buku agenda' }, T0.keu);
+r = await atur({ tahun: T, nilai: 120, alasan: 'Lanjut dari buku agenda' }, T0.um);
 const r9 = await minta();
 cek(
-  'Keuangan melanjutkan penghitung dari sistem lama',
+  'Umum melanjutkan penghitung dari sistem lama',
   r.hasil?.nilai === 120 && r9.hasil?.nomorUrut === 121,
   JSON.stringify({ r, r9 }),
 );

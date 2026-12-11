@@ -120,13 +120,13 @@ exports.terbitkanNomorSurat = callable('terbitkanNomorSurat', async (req) => {
 });
 
 /**
- * Atur nomor urut terakhir surat satu tahun (Keuangan/Super Admin), mis. melanjutkan nomor dari
+ * Atur nomor urut terakhir surat satu tahun (Umum/Super Admin), mis. melanjutkan nomor dari
  * sistem lama. Tidak boleh lebih kecil dari nomor yang sudah terbit di tahun itu (mencegah nomor
  * ganda). Masukan: { tahun, nilai, alasan }. Dicatat di sistem_log.
  */
 exports.aturPenghitung = callable('aturPenghitung', async (req) => {
   const p = pemanggil(req);
-  wajibPeran(p, 'keuangan');
+  wajibPeran(p, 'umum');
   const tahun = tahunSah(Number(req.data?.tahun));
   const nilai = Number(req.data?.nilai);
   if (!Number.isInteger(nilai) || nilai < 0 || nilai > 999999) {
