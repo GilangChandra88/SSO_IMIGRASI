@@ -805,12 +805,13 @@ service cloud.firestore {
         && bulat(d.urutan, 0, 99999);
     }
 
+    // Hierarki kode surat ditulis Umum (+ Super Admin), keputusan pemilik 2026-12-11
     match /surat_kode/{id} {
       allow get: if masuk();
       allow list: if masuk() && batasDaftar(2000);
-      allow create: if keuangan()
+      allow create: if umum()
         && hanya(kunciKodeSurat()) && wajib(kunciKodeSurat()) && kodeSuratSah(baru()) && auditBuat();
-      allow update: if keuangan()
+      allow update: if umum()
         && hanya(kunciKodeSurat())
         && !berubah().hasAny(['tingkat', 'indukId'])
         && kodeSuratSah(baru()) && auditUbah();

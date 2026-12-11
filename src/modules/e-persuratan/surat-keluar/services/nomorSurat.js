@@ -1,8 +1,8 @@
 /**
  * Akses Firestore Persuratan (docs/skema-database.md §5.4): hierarki kode surat (`surat_kode`,
- * ditulis Keuangan) dan register nomor (`surat_nomor`). Nomor hanya terbit lewat Function
+ * ditulis Umum) dan register nomor (`surat_nomor`). Nomor hanya terbit lewat Function
  * `terbitkanNomorSurat` (semua pegawai aktif); nomor urut per tahun di
- * `sistem_penghitung/surat_{tahun}`, diatur manual lewat Function `aturPenghitung` (Keuangan).
+ * `sistem_penghitung/surat_{tahun}`, diatur manual lewat Function `aturPenghitung` (Umum).
  */
 
 import {
@@ -72,7 +72,7 @@ const UKURAN_BATCH = 400; // < 500 tulis per batch Firestore
 
 /**
  * Simpan hasil Impor CSV (`rencanaImporKode`): kode baru lalu perubahan nama/status, per batch
- * ≤400 tulis. Rules sama dengan tambah/ubah manual (Keuangan). Batch yang sudah tersimpan tetap
+ * ≤400 tulis. Rules sama dengan tambah/ubah manual (Umum). Batch yang sudah tersimpan tetap
  * tersimpan bila batch berikutnya gagal; impor ulang berkas yang sama melanjutkan sisanya.
  * @param {{ baru: object[], ubah: [string, object][] }} rencana
  * @param {(selesai: number, total: number) => void} [onProgres]
@@ -131,11 +131,11 @@ export async function ambilNomorBerikutnya(opsi, setelah) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-/** Ubah keterangan nomor (pemohon/Keuangan; nomor, kode, dan tahun tetap). */
+/** Ubah keterangan nomor (pemohon/Umum; nomor, kode, dan tahun tetap). */
 export const ubahKeteranganNomor = (id, { tanggal, seksi, perihal, tujuan }, uid) =>
   updateDoc(doc(kolNomor(), id), { tanggal, seksi, perihal, tujuan, ...jejakUbah(uid) });
 
-/** Batalkan nomor (Keuangan, wajib alasan); nomor tidak dipakai ulang. */
+/** Batalkan nomor (Umum, wajib alasan); nomor tidak dipakai ulang. */
 export const batalkanNomorSurat = (id, alasan, uid) =>
   updateDoc(doc(kolNomor(), id), {
     status: 'batal',
@@ -154,6 +154,6 @@ const panggil = (nama, data) => httpsCallable(functions, nama)(data).then((hasil
  */
 export const terbitkanNomorSurat = (data) => panggil('terbitkanNomorSurat', data);
 
-/** Atur nomor urut terakhir satu tahun (Keuangan); tidak bisa di bawah nomor yang sudah terbit. */
+/** Atur nomor urut terakhir satu tahun (Umum); tidak bisa di bawah nomor yang sudah terbit. */
 export const aturPenghitungSurat = (tahun, nilai, alasan) =>
   panggil('aturPenghitung', { tahun, nilai, alasan });

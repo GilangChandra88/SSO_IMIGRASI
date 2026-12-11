@@ -2,7 +2,7 @@
  * Penomoran Surat Kanim Buleleng (NomorSuratPage purwarupa admin): tab Daftar Nomor (register),
  * Hierarki Kode, dan Pengaturan nomor urut.
  * Semua pegawai bisa meminta nomor (Function terbitkanNomorSurat); Hierarki Kode dan Pengaturan
- * hanya untuk Keuangan/Super Admin (ditegakkan rules & Function).
+ * hanya untuk Umum/Super Admin (ditegakkan rules & Function).
  */
 import React, { useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -25,8 +25,8 @@ import { nonaktifkanKodeSurat, tambahKodeSurat, ubahKodeSurat } from '../service
 
 const TABS = [
   { key: 'daftar', label: 'Daftar Nomor', icon: FaListOl },
-  { key: 'hierarki', label: 'Hierarki Kode', icon: FaSitemap, keuangan: true },
-  { key: 'pengaturan', label: 'Pengaturan', icon: FaCog, keuangan: true },
+  { key: 'hierarki', label: 'Hierarki Kode', icon: FaSitemap, umum: true },
+  { key: 'pengaturan', label: 'Pengaturan', icon: FaCog, umum: true },
 ];
 
 const KODE_SAH = /^[A-Za-z0-9./-]+$/;
@@ -34,9 +34,9 @@ const galatPengguna = (pesan) => Object.assign(new Error(pesan), { pesan });
 
 export default function NomorSuratKanim() {
   const location = useLocation();
-  const { currentUser, isKeuangan } = useAuth();
+  const { currentUser, isUmum } = useAuth();
   const uid = currentUser?.uid || '';
-  const tabs = TABS.filter((t) => !t.keuangan || isKeuangan);
+  const tabs = TABS.filter((t) => !t.umum || isUmum);
   const tabAwal = tabs.some((t) => t.key === location.state?.tab) ? location.state.tab : 'daftar';
   const [tab, setTab] = useState(tabAwal);
   const [formTambah, setFormTambah] = useState(false);
@@ -57,7 +57,7 @@ export default function NomorSuratKanim() {
     gulirDanSorot(tampil, { posisi: 'tengah' });
   }
 
-  // ─── Hierarki kode (Keuangan) ─────────────────────────────────────────────
+  // ─── Hierarki kode (Umum) ─────────────────────────────────────────────
   const simpanKode = async ({ mode, id, parentId, type, kode: kodeBaru, name, aktif }) => {
     const k = String(kodeBaru || '').trim();
     const nama = String(name || '').trim();

@@ -8,7 +8,7 @@ import { useNomorTerakhir } from '../../hooks/useNomorSurat';
 import { aturPenghitungSurat } from '../../services/nomorSurat';
 
 /**
- * Pengaturan nomor urut terakhir per tahun (`sistem_penghitung/surat_{tahun}`, Keuangan), dipakai
+ * Pengaturan nomor urut terakhir per tahun (`sistem_penghitung/surat_{tahun}`, Umum/Super Admin), dipakai
  * bersama form surat. Diubah lewat Function `aturPenghitung`: wajib alasan, dicatat di log, dan
  * tidak bisa di bawah nomor yang sudah terbit di tahun itu.
  */

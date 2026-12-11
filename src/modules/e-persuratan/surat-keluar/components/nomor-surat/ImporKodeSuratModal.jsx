@@ -32,7 +32,7 @@ function unduhTemplate() {
 }
 
 /**
- * Impor CSV hierarki kode surat (Keuangan): pilih berkas → pratinjau (kode baru per tingkat,
+ * Impor CSV hierarki kode surat (Umum/Super Admin): pilih berkas → pratinjau (kode baru per tingkat,
  * perubahan nama/status, baris bermasalah) → simpan bertahap dengan bilah progres.
  * @param {{ nodes: object[], uid: string, onClose: () => void }} props  nodes = useKodeSurat().nodes
  */
