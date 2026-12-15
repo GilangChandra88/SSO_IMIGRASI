@@ -46,6 +46,7 @@ import {
   semuaDokumen,
   tahapDariKeuangan,
   verifOf,
+  wajibBelum,
 } from '../../utils/verifikasiLogic';
 import LinkBack from '../../ui/LinkBack';
 import ProgressBar from '../../ui/ProgressBar';
@@ -67,7 +68,7 @@ const JUDUL_SEKSI = `${FONT.head} text-sm font-extrabold ${T.ink}`;
 const MINI_DASAR = `inline-flex items-center gap-[5px] px-3 py-1.5 rounded-[7px] border text-[11.5px] font-semibold ${T.surface} ${T.hoverSurfaceHover} ${ANIM.tekan}`;
 const MINI = `${MINI_DASAR} ${T.borderStrong} ${T.ink2}`;
 const MINI_ULANG = `${MINI_DASAR} ${STATUS.warnInk} ${STATUS.warnBorder}`;
-const BTN_SELESAI = `relative inline-flex items-center justify-center gap-2 px-7 py-[11px] rounded-[10px] text-[13.5px] font-bold cursor-pointer ${TONE.verif.solid} ${ANIM.tekan}`;
+const BTN_SELESAI = `relative inline-flex items-center justify-center gap-2 px-7 py-[11px] rounded-[10px] text-[13.5px] font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${TONE.verif.solid} ${ANIM.tekan}`;
 
 const PANDUAN = [
   ['cetak', FaPrint, 'Cetak', 'Dokumen belum dibawa pelaksana'],
@@ -111,19 +112,22 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
   const nLengkap = docs.filter((d) => dokLengkap(verif, d.key)).length;
   const nDicetak = docs.filter((d) => dokDicetak(verif, d.key) && !dokLengkap(verif, d.key)).length;
   const semuaOk = nLengkap === docs.length;
+  // Dokumen opsional boleh tidak dicentang; tombol Selesai menunggu semua dokumen wajib
+  const nWajibBelum = wajibBelum(docs, verif).length;
+  const wajibOk = nWajibBelum === 0;
   const disentuh = docs.some((d) => dokLengkap(verif, d.key) || dokDicetak(verif, d.key));
   const nom = nominalBerkas(pack, verif, mak);
   const id = lpjIdLabel(pack);
 
-  // Gulir pintar: begitu semua dokumen tercentang, arahkan ke langkah berikutnya (Selesai Verifikasi)
+  // Gulir pintar: begitu dokumen wajib tercentang semua, arahkan ke tombol Selesai Verifikasi
   const selesaiRef = useRef(null);
-  const okLalu = useRef(semuaOk);
+  const okLalu = useRef(wajibOk);
   useEffect(() => {
-    if (!okLalu.current && semuaOk && !kunci) {
+    if (!okLalu.current && wajibOk && !kunci) {
       gulirDanSorot(() => selesaiRef.current, { posisi: 'tengah' });
     }
-    okLalu.current = semuaOk;
-  }, [semuaOk, kunci]);
+    okLalu.current = wajibOk;
+  }, [wajibOk, kunci]);
 
   const kembali = () => navigate(`${BASE}?tab=${tahap || 'verif'}`);
 
@@ -216,7 +220,12 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
   }
 
   async function selesai() {
-    const belum = docs.filter((d) => !dokLengkap(verif, d.key)).map((d) => d.key);
+    // Centang bisa dibatalkan petugas lain selagi jendela konfirmasi terbuka
+    if (!wajibOk) {
+      setKonfirmasi(false);
+      showToast(`Masih ada ${nWajibBelum} dokumen wajib yang belum dicentang.`, 'error');
+      return false;
+    }
     // POK & pejabat dibekukan: Lembar Verifikasi tidak berubah walau pagu/pejabat berganti
     const pejabatBeku = Object.fromEntries(
       Object.entries(pejabatSaatSelesai()).filter(([, orang]) => orang),
@@ -225,7 +234,6 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
       selesaikanVerifikasi(
         pack.id,
         {
-          semuaKeys: belum,
           pokBeku: pokUntukDibekukan(pack, verif, mak),
           pejabatBeku,
         },
@@ -448,11 +456,14 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
                 </div>
               )}
             </div>
-            {semuaOk && !kunci && (
+            {wajibOk && !kunci && (
               <div
                 className={`flex items-start gap-2 px-3.5 py-[11px] mb-3.5 rounded-[10px] text-[13px] ${STATUS.doneBg} ${STATUS.doneInk} ${ANIM.muncul}`}
               >
-                <FaCheck size={12} className="mt-0.5" /> Semua dokumen sudah dicentang.
+                <FaCheck size={12} className="mt-0.5" />
+                {semuaOk
+                  ? 'Semua dokumen sudah dicentang.'
+                  : 'Semua dokumen wajib sudah dicentang.'}
               </div>
             )}
             <PemeriksaanDokumen kelompok={kelompok} verif={verif} act={act} />
@@ -525,14 +536,15 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
               className={`flex max-sm:flex-col-reverse sm:items-center justify-end gap-3.5 pt-[18px] border-t ${T.border}`}
             >
               <span className={`flex-1 text-[12.5px] leading-[1.4] ${T.inkMuted}`}>
-                {semuaOk
-                  ? 'Semua dokumen sudah dicentang. Selesaikan untuk memindahkan berkas ke tab Upload SAKTI.'
-                  : `Masih ada ${docs.length - nLengkap} dokumen yang belum dicentang. Verifikasi tetap bisa diselesaikan, nanti ada konfirmasi dulu.`}
+                {wajibOk
+                  ? `Semua dokumen ${semuaOk ? '' : 'wajib '}sudah dicentang. Selesaikan untuk memindahkan berkas ke tab Upload SAKTI.`
+                  : `Masih ada ${nWajibBelum} dokumen wajib yang belum dicentang. Dokumen berlabel Opsional boleh dilewati.`}
               </span>
               <button
                 ref={selesaiRef}
                 type="button"
                 className={BTN_SELESAI}
+                disabled={!wajibOk}
                 onClick={() => setKonfirmasi(true)}
               >
                 <FaCheck size={12} /> Selesai Verifikasi
@@ -545,8 +557,9 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
       {konfirmasi && (
         <ModalSelesaiVerifikasi
           pack={pack}
-          belum={docs.length - nLengkap}
-          total={docs.length}
+          opsionalBelum={docs
+            .filter((d) => d.opsional && !dokLengkap(verif, d.key))
+            .map((d) => d.nama)}
           tanpaPejabat={Object.entries(pejabatSaatSelesai())
             .filter(([, orang]) => !orang)
             .map(([jenis]) => (jenis === 'ppk' ? 'PPK' : 'Bendahara'))}

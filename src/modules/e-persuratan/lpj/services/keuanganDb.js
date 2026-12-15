@@ -95,15 +95,14 @@ export const simpanKoreksi = (berkasId, koreksi, uid) =>
   simpanKeuangan(berkasId, { 'verifikasi.koreksi': koreksi }, uid);
 
 /**
- * Selesaikan verifikasi: dokumen yang belum dicentang (`semuaKeys`, setelah dikonfirmasi) ikut
- * ditandai lengkap, lalu POK dan pejabat dibekukan untuk Lembar Verifikasi.
- * @param {{ semuaKeys?: string[], pokBeku: object, pejabatBeku: object }} data
+ * Selesaikan verifikasi: POK dan pejabat dibekukan untuk Lembar Verifikasi. Centang dokumen tidak
+ * diubah; pemanggil memastikan semua dokumen wajib sudah dicentang (`wajibBelum`).
+ * @param {{ pokBeku: object, pejabatBeku: object }} data
  */
-export function selesaikanVerifikasi(berkasId, { semuaKeys = [], pokBeku, pejabatBeku }, uid) {
+export function selesaikanVerifikasi(berkasId, { pokBeku, pejabatBeku }, uid) {
   return simpanKeuangan(
     berkasId,
     {
-      ...Object.fromEntries(semuaKeys.map((k) => [`verifikasi.statusDokumen.${k}`, 'lengkap'])),
       'verifikasi.selesai': true,
       'verifikasi.selesaiPada': serverTimestamp(),
       'verifikasi.selesaiOleh': uid,

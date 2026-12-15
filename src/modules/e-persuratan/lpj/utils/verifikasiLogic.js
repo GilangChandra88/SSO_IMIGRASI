@@ -92,10 +92,11 @@ export function nipSpasi(nip) {
 }
 
 // ─── Dokumen yang diperiksa ──────────────────────────────────────────────────
-// Dokumen: { key, nama, singkat, code, cetak, sub }
+// Dokumen: { key, nama, singkat, code, cetak, sub, opsional }
 //   code  = kode singkat dokumen (sama dengan badge di Detail LPJ)
 //   cetak = { jenis: 'pdf', item } (item untuk resolveDokumen) | { jenis: 'files', files } | null
 //   (null = dokumen fisik dari pelaksana, mis. tiket — hanya dicentang)
+//   opsional = tidak semua kegiatan punya dokumen ini; verifikasi boleh selesai tanpa dicentang
 
 const pdf = (item) => ({ jenis: 'pdf', item });
 
@@ -127,8 +128,11 @@ function perOrang(pelaksana, docKey, nama, code) {
   return { label: null, docs: [{ key: docKey, nama, singkat: nama, code, cetak: null }] };
 }
 
-/** Lampiran unggahan pelaksana: kelompok berisi satu baris per berkas (Meta). */
-function kelompokLampiran(files, code) {
+/**
+ * Lampiran unggahan pelaksana: kelompok berisi satu baris per berkas (Meta). `opsional` = boleh
+ * kosong; berkas yang sudah diunggah tetap wajib diperiksa.
+ */
+function kelompokLampiran(files, code, { opsional = false } = {}) {
   if (!files.length) {
     return {
       label: null,
@@ -140,6 +144,7 @@ function kelompokLampiran(files, code) {
           code,
           cetak: null,
           sub: 'Belum ada lampiran yang diunggah pelaksana',
+          opsional,
         },
       ],
     };
@@ -212,7 +217,7 @@ export function kelompokDokumen(berkas) {
     perOrang(pelaksana, 'suratpernyataan', 'Surat Pernyataan Pengeluaran', 'SPP'),
     { label: null, docs: [dokTunggal('nominatif', 'Daftar Nominatif', 'NOM')] },
     { label: null, docs: [dokTunggal('laporan', 'Laporan Kegiatan', 'LAP')] },
-    kelompokLampiran(fotos, 'FOTO'),
+    kelompokLampiran(fotos, 'FOTO', { opsional: true }),
     {
       label: null,
       docs: [
@@ -222,8 +227,16 @@ export function kelompokDokumen(berkas) {
           singkat: 'Tiket dan Boarding Pass',
           code: 'TKT',
           cetak: null,
+          opsional: true,
         },
-        { key: 'bill_hotel', nama: 'Bill Hotel', singkat: 'Bill Hotel', code: 'HTL', cetak: null },
+        {
+          key: 'bill_hotel',
+          nama: 'Bill Hotel',
+          singkat: 'Bill Hotel',
+          code: 'HTL',
+          cetak: null,
+          opsional: true,
+        },
       ],
     },
   ];
@@ -233,6 +246,10 @@ export const semuaDokumen = (kelompok) => kelompok.flatMap((g) => g.docs);
 
 export const dokLengkap = (verif, key) => verif.statusDokumen?.[key] === 'lengkap';
 export const dokDicetak = (verif, key) => !!verif.dicetak?.[key];
+
+/** Dokumen wajib yang belum dicentang; verifikasi baru bisa diselesaikan bila kosong. */
+export const wajibBelum = (docs, verif) =>
+  docs.filter((d) => !d.opsional && !dokLengkap(verif, d.key));
 
 // ─── Nominal (Detail Transaksi & Lembar Verifikasi) ──────────────────────────
 
