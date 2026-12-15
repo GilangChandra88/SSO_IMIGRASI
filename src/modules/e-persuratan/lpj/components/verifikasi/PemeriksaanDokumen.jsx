@@ -16,7 +16,8 @@ import { IB_CLS } from './tahapTampil';
  *   Cetak   = cetak dokumen bila pelaksana belum membawanya (dicatat "sudah dicetak")
  *   Centang = dokumen sudah diterima (selesai)
  *   Ulang   = muncul setelah Cetak/Centang; membatalkan pilihan, dokumen kembali ke awal
- * Dokumen tanpa `cetak` (bukti fisik) hanya bisa dicentang.
+ * Dokumen tanpa `cetak` (bukti fisik) hanya bisa dicentang. Dokumen `opsional` diberi label; yang
+ * lain wajib dicentang sebelum verifikasi diselesaikan.
  */
 
 function TombolDok({ jenis, on, label, onClick, disabled }) {
@@ -182,7 +183,15 @@ function KartuDok({ doc, verif, act }) {
         nama={doc.nama}
         ket={dicetak ? 'Sudah dicetak, menunggu dicentang' : doc.sub}
         aksi={<AksiDok doc={doc} verif={verif} act={act} />}
-      />
+      >
+        {doc.opsional && (
+          <span
+            className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0 ${STATUS.infoBg} ${STATUS.infoInk}`}
+          >
+            Opsional
+          </span>
+        )}
+      </KepalaKartu>
     </Kartu>
   );
 }

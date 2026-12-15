@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
-import { FaCheck, FaCircleNotch, FaExclamationTriangle } from 'react-icons/fa';
+import { FaCheck, FaCircleNotch, FaExclamationTriangle, FaInfoCircle } from 'react-icons/fa';
 import ModalTahap from './ModalTahap';
-import { ADMIN, T } from '@/utils/uiTokens';
+import { ADMIN, STATUS, T } from '@/utils/uiTokens';
 
 /**
- * Konfirmasi "Selesaikan Verifikasi?" (PgvConfirmModal purwarupa). Bila masih ada dokumen yang
- * belum dicentang, semuanya ditandai tercentang. `tanpaPejabat` = label pejabat (PPK/Bendahara)
- * yang belum ditetapkan di Kepegawaian. `onConfirm()` mengembalikan true bila tersimpan.
+ * Konfirmasi "Selesaikan Verifikasi?" (PgvConfirmModal purwarupa); dibuka setelah semua dokumen
+ * wajib dicentang. `opsionalBelum` = nama dokumen opsional yang tidak dicentang. `tanpaPejabat` =
+ * label pejabat (PPK/Bendahara) yang belum ditetapkan di Kepegawaian. `onConfirm()` mengembalikan
+ * true bila tersimpan.
  */
 export default function ModalSelesaiVerifikasi({
   pack,
-  belum,
-  total,
+  opsionalBelum = [],
   tanpaPejabat = [],
   onClose,
   onConfirm,
@@ -36,13 +36,12 @@ export default function ModalSelesaiVerifikasi({
         Yakin verifikasi berkas ini sudah selesai? Setelah itu berkas pindah ke tab Upload SAKTI dan
         hasil pemeriksaan tidak bisa diubah lagi.
       </p>
-      {belum > 0 && (
-        <div className={`${ADMIN.warnBanner} mb-1`}>
-          <FaExclamationTriangle size={13} className="mt-0.5 shrink-0" />
-          <span>
-            Masih ada {belum} dari {total} dokumen yang belum dicentang. Kalau dilanjutkan, semuanya
-            ditandai sudah dicentang.
-          </span>
+      {opsionalBelum.length > 0 && (
+        <div
+          className={`flex items-start gap-2 px-3.5 py-[11px] mb-1 rounded-[10px] text-[13px] ${STATUS.infoBg} ${STATUS.infoInk}`}
+        >
+          <FaInfoCircle size={13} className="mt-0.5 shrink-0" />
+          <span>Dokumen opsional yang tidak dicentang: {opsionalBelum.join(', ')}.</span>
         </div>
       )}
       {tanpaPejabat.length > 0 && (
