@@ -3018,8 +3018,9 @@ const LembarVerifikasi = ({ data }) => {
               <Text style={lv.cNo}>{i + 1}</Text>
               <Text style={lv.cDok}>{r.label}</Text>
               <View style={lv.cCek}>{r.staf && <LvCentang />}</View>
-              <View style={lv.cCek}>{r.ppk && <LvCentang />}</View>
-              <Text style={lv.cKet}>{r.ket}</Text>
+              {/* PPK & Keterangan sengaja kosong: diisi tangan setelah dicetak */}
+              <View style={lv.cCek} />
+              <View style={lv.cKet} />
             </View>
           ))}
           <View style={lv.tr} wrap={false}>

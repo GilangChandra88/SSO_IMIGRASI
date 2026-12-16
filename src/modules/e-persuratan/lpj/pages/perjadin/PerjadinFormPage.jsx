@@ -245,6 +245,7 @@ export default function PerjadinFormPage({ pack, isi, user }) {
         <ConfirmPopup
           docLabel={confirm.label}
           pesan={confirm.pesan}
+          teksProses={confirm.teksProses}
           busy={confirmBusy}
           onYes={async () => {
             setConfirmBusy(true);

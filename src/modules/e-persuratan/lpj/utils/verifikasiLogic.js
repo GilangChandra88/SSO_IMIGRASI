@@ -381,26 +381,24 @@ export const rpTitik = (n) => 'Rp.' + Math.round(Number(n) || 0).toLocaleString(
 
 /**
  * Baris tabel lembar: satu baris per JENIS dokumen (dokumen per pelaksana / per berkas
- * cukup satu baris; tercentang bila semua dokumen di kelompoknya tercentang).
+ * cukup satu baris; kolom Staf PPK tercentang bila semua dokumen di kelompoknya tercentang).
+ * Kolom PPK dan Keterangan dibiarkan kosong untuk diisi tangan.
  */
 export function barisLembar(kelompok, verif) {
   return kelompok.reduce((acc, g) => {
     if (g.kelompok) {
       const ok = g.docs.every((d) => dokLengkap(verif, d.key));
-      acc.push({ label: g.label, staf: ok, ppk: ok, ket: ok ? 'Ada' : '' });
+      acc.push({ label: g.label, staf: ok });
     } else {
-      g.docs.forEach((d) => {
-        const ok = dokLengkap(verif, d.key);
-        acc.push({ label: d.nama, staf: ok, ppk: ok, ket: ok ? 'Ada' : '' });
-      });
+      g.docs.forEach((d) => acc.push({ label: d.nama, staf: dokLengkap(verif, d.key) }));
     }
     return acc;
   }, []);
 }
 
-/** Isi "Catatan Staf PPK": "Lengkap", atau dokumen yang belum diperiksa. */
+/** Isi "Catatan Staf PPK": "Lengkap", atau dokumen wajib yang belum diperiksa. */
 export function catatanLembar(docs, verif) {
-  const tunggu = docs.filter((d) => !dokLengkap(verif, d.key));
+  const tunggu = wajibBelum(docs, verif);
   if (!tunggu.length) return 'Lengkap';
   return (
     'Menunggu pemeriksaan: ' +

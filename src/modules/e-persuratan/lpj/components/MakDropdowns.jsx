@@ -1,4 +1,5 @@
 import React from 'react';
+import { FaCircleNotch } from 'react-icons/fa';
 import {
   LABEL_TINGKAT,
   TINGKAT_PILIHAN,
@@ -18,7 +19,13 @@ import { FONT, FORM, STATUS, T } from '@/utils/uiTokens';
 export default function MakDropdowns({ nodes, byId, loading, mak, onChange, bertahap = false }) {
   const pilihan = mak?.pilihan || {};
 
-  if (loading) return <p className={`text-[13px] ${T.inkMuted}`}>Memuat data MAK…</p>;
+  if (loading) {
+    return (
+      <p className={`flex items-center gap-2 text-[13px] ${T.inkMuted}`}>
+        <FaCircleNotch size={13} className="animate-spin" /> Memuat data MAK…
+      </p>
+    );
+  }
   if (nodes.length === 0) {
     return (
       <p className={`text-[13px] ${STATUS.warnInk}`}>
