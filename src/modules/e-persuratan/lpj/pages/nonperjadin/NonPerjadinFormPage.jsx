@@ -172,6 +172,7 @@ export default function NonPerjadinFormPage({ pack, isi, user }) {
       {confirm && (
         <ConfirmPopup
           docLabel={confirm.label}
+          teksProses={confirm.teksProses}
           busy={confirmBusy}
           onYes={async () => {
             setConfirmBusy(true);

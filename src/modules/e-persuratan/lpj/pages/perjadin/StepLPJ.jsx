@@ -53,6 +53,7 @@ export default function StepLPJ({ ctx }) {
     }
     askConfirm({
       label: 'LPJ & SPBy (Pack Dokumen)',
+      teksProses: 'Menerbitkan nomor LPJ…',
       onYes: async () => {
         const hasil = await persist(ctx.pfRef.current, {
           quiet: true,

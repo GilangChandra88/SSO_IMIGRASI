@@ -50,6 +50,7 @@ export default function StepRincianBayar({ ctx }) {
     }
     askConfirm({
       label: 'SPBy & Rincian Bayar',
+      teksProses: 'Menerbitkan nomor LPJ…',
       onYes: async () => {
         const hasil = await persist(ctx.pfRef.current, {
           quiet: true,
