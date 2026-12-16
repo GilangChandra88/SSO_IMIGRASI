@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { FaTimes, FaTrashAlt } from 'react-icons/fa';
 import Modal from '@/components/Modal';
 import { ANIM } from '@/utils/animasi';
-import { ADMIN, FONT, STATUS, T } from '@/utils/uiTokens';
+import { ADMIN, STATUS, T } from '@/utils/uiTokens';
+import InputRupiah from './InputRupiah';
 
 /**
  * Jendela Tambah/Edit node (MakNodeModal purwarupa): Kode, Nama / Uraian, Pagu (hanya tingkat
@@ -86,16 +87,14 @@ export default function NodeModal({
           {denganPagu && (
             <div>
               <label className={ADMIN.label} htmlFor="node-pagu">
-                Pagu (Rp)
+                Pagu
               </label>
-              <input
+              <InputRupiah
                 id="node-pagu"
-                className={`${ADMIN.input} ${FONT.mono}`}
-                type="number"
-                min="0"
+                className={ADMIN.input}
                 placeholder="0"
                 value={data.pagu}
-                onChange={(e) => ubah({ pagu: e.target.value })}
+                onChange={(pagu) => ubah({ pagu })}
               />
             </div>
           )}

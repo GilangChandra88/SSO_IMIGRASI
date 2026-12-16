@@ -1,4 +1,5 @@
 import React from 'react';
+import InputRupiah from '@/components/StrukturHierarki/InputRupiah';
 import { formatRupiah } from '@/components/StrukturHierarki/hierarkiUtils';
 import { ADMIN, FONT, STATUS, T } from '@/utils/uiTokens';
 import { bacaSisaAwal } from '../utils/makUtils';
@@ -32,16 +33,15 @@ export default function IsianSisaAwal({ data, ubah, awalLama, realisasiAplikasi 
   return (
     <div>
       <label className={ADMIN.label} htmlFor="node-sisa-awal">
-        Sisa Awal (Rp)
+        Sisa Awal
       </label>
-      <input
+      <InputRupiah
         id="node-sisa-awal"
-        className={`${sah ? ADMIN.input : ADMIN.inputErr} ${FONT.mono}`}
-        type="number"
-        step="1"
+        className={sah ? ADMIN.input : ADMIN.inputErr}
+        bolehMinus
         value={data.sisaAwal ?? String(pagu - awalLama)}
         aria-invalid={!sah || undefined}
-        onChange={(e) => ubah({ sisaAwal: e.target.value })}
+        onChange={(sisaAwal) => ubah({ sisaAwal })}
       />
       <p className={sah ? ADMIN.hint : `${ADMIN.hint} ${STATUS.critInk}`}>
         {sah
