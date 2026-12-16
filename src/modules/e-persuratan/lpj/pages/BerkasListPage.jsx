@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FaChevronDown,
+  FaCircleNotch,
   FaFilter,
   FaPlus,
   FaRegEye,
@@ -107,6 +108,8 @@ export default function BerkasListPage() {
   const wadahRefs = useRef({}); // id berkas → elemen luar Lipat
   // Berkas baru: { id } menunggu animasi masuk, lalu dibuka ke Detail
   const [baru, setBaru] = useState(null);
+  // Berkas sudah tersimpan, barisnya belum dibuka (menunggu ringkasan dari pemicu server)
+  const menungguBaru = !!baru && keluarIds.has(baru.id);
   const cadanganTimer = useRef(null);
   const masukRef = useRef(null); // id berkas yang animasi masuknya sudah dimulai
   const aktifRef = useRef(true); // halaman masih terpasang (animasi async bisa selesai belakangan)
@@ -413,7 +416,18 @@ export default function BerkasListPage() {
                 ))}
               </div>
 
-              {filtered.length === 0 && (
+              {/* Pengganti baris berkas baru; menutup bersamaan dengan terbukanya baris asli */}
+              <Lipat buka={menungguBaru}>
+                <div
+                  role="status"
+                  className={`flex items-center gap-2.5 px-6 py-4 md:py-[18px] border-b text-[13px] font-semibold ${T.border} ${STATUS.infoBg} ${STATUS.infoInk}`}
+                >
+                  <FaCircleNotch size={14} className={menungguBaru ? 'animate-spin' : ''} />
+                  {menungguBaru && 'Menyiapkan berkas baru…'}
+                </div>
+              </Lipat>
+
+              {filtered.length === 0 && !menungguBaru && (
                 <div className={`p-12 text-center text-sm ${T.inkMuted}`}>
                   {loading
                     ? 'Memuat data LPJ…'
