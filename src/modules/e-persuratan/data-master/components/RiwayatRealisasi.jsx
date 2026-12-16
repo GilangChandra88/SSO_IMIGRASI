@@ -159,10 +159,7 @@ export default function RiwayatRealisasi({ tahun }) {
                 const aktif = r.status === 'aktif';
                 const s = r.salinan || {};
                 return (
-                  <tr
-                    key={r.id}
-                    className={`${ADMIN.tr} ${ANIM.muncul} ${jedaKe(i)} ${aktif ? '' : 'opacity-55'}`}
-                  >
+                  <tr key={r.id} className={`${ADMIN.tr} ${ANIM.muncul} ${jedaKe(i)}`}>
                     <td className={ADMIN.td}>
                       <span className={ADMIN.mono}>{formatTanggalID(r.tanggal)}</span>
                     </td>
