@@ -101,6 +101,20 @@
       ]
     },
     {
+      "collectionGroup": "mak_perubahan",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "tahunAnggaran",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "dibuatPada",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "mak_realisasi",
       "queryScope": "COLLECTION",
       "fields": [
@@ -480,6 +494,26 @@
     {
       "collectionGroup": "sistem_metrik",
       "fieldPath": "potret",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mak_perubahan",
+      "fieldPath": "sebelum",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mak_perubahan",
+      "fieldPath": "sesudah",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mak_perubahan",
+      "fieldPath": "salinan",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "simpanan",
+      "fieldPath": "nodes",
       "indexes": []
     }
   ]

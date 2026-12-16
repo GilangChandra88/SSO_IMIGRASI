@@ -1,11 +1,15 @@
-import React from 'react';
-import { FaTimes } from 'react-icons/fa';
+import React, { useState } from 'react';
+import { FaTimes, FaTrashAlt } from 'react-icons/fa';
 import Modal from '@/components/Modal';
-import { ADMIN, FONT, T } from '@/utils/uiTokens';
+import { ANIM } from '@/utils/animasi';
+import { ADMIN, FONT, STATUS, T } from '@/utils/uiTokens';
 
 /**
  * Jendela Tambah/Edit node (MakNodeModal purwarupa): Kode, Nama / Uraian, Pagu (hanya tingkat
- * terakhir bila `denganPagu`), dan pilihan Aktif (bila `denganStatus`).
+ * terakhir bila `denganPagu`), isian tambahan halaman (`isianTambahan(data, ubah)`), dan pilihan
+ * Aktif (bila `denganStatus`).
+ * `onHapus` (opsional, hanya mode edit) memunculkan tombol Hapus dengan konfirmasi; `jumlahIsi` =
+ * banyaknya data di bawah node ini, disebut di konfirmasi.
  * @param {{ mode: 'add'|'edit', type: string, kode: string, name: string, pagu: string|number, aktif?: boolean, error: boolean }} data
  */
 export default function NodeModal({
@@ -13,10 +17,14 @@ export default function NodeModal({
   setData,
   denganPagu,
   denganStatus = false,
+  isianTambahan,
+  onHapus,
+  jumlahIsi = 0,
   onTutup,
   onSimpan,
   sibuk,
 }) {
+  const [tanyaHapus, setTanyaHapus] = useState(false);
   const ubah = (patch) => setData({ ...data, ...patch });
   return (
     <Modal onClose={sibuk ? undefined : onTutup} labelledBy="judul-node">
@@ -91,6 +99,7 @@ export default function NodeModal({
               />
             </div>
           )}
+          {isianTambahan?.(data, ubah)}
           {denganStatus && (
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
@@ -108,6 +117,40 @@ export default function NodeModal({
             </label>
           )}
         </div>
+        {onHapus && data.mode === 'edit' && (
+          <div className={`mt-5 pt-4 border-t ${T.border}`}>
+            {tanyaHapus ? (
+              <div className={`flex flex-wrap items-center gap-2 ${ANIM.muncul}`} role="alert">
+                <span
+                  className={`flex-1 min-w-[180px] text-[12.5px] font-semibold ${STATUS.critInk}`}
+                >
+                  Hapus {data.type} ini{jumlahIsi > 0 && ` beserta ${jumlahIsi} data di bawahnya`}?
+                </span>
+                <button type="button" className={ADMIN.miniYes} onClick={onHapus} disabled={sibuk}>
+                  Ya, hapus
+                </button>
+                <button
+                  type="button"
+                  className={ADMIN.miniNo}
+                  onClick={() => setTanyaHapus(false)}
+                  disabled={sibuk}
+                >
+                  Tidak
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={`inline-flex items-center gap-2 text-[12.5px] font-bold cursor-pointer hover:underline ${STATUS.critInk}`}
+                onClick={() => setTanyaHapus(true)}
+                disabled={sibuk}
+              >
+                <FaTrashAlt size={11} />
+                Hapus {data.type}
+              </button>
+            )}
+          </div>
+        )}
         <div className={ADMIN.modalActions}>
           <button type="button" className={ADMIN.btnGhost} onClick={onTutup} disabled={sibuk}>
             Batal

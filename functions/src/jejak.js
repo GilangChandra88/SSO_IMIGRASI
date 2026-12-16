@@ -51,6 +51,7 @@ const FUNGSI_PENTING = new Set([
   'hapusBerkas',
   'pulihkanBerkas',
   'hapusNodeMak',
+  'urungkanPerubahanMak',
   'batalkanRealisasi',
   'pulihkanRealisasi',
   'batalkanDrpp',
