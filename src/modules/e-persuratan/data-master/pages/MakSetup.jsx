@@ -1,8 +1,9 @@
 /**
  * MAK Setup (MakSetupPage purwarupa admin) untuk Keuangan: Struktur MAK satu tahun anggaran
- * (`mak_node`) dengan tampilan Rekap/Pohon/Explorer/Kolom, Import CSV, Copy Tahun, dan DIPA.
+ * (`mak_node`) dalam tampilan Rekap (tambah/edit per baris; hapus di jendela
+ * Edit), Import CSV, Copy Tahun, dan DIPA.
  * Realisasi di Rekap dibaca dari `mak_rekap` (ditulis Cloud Function), bukan dihitung dari riwayat.
- * Sisa Awal Item (anggaran yang terpakai di luar aplikasi) diatur dari baris Item di Rekap.
+ * Sisa Awal Item (anggaran yang terpakai di luar aplikasi) diatur di jendela Tambah/Edit Item.
  * Hapus node lewat Function: node yang sudah dipakai realisasi dinonaktifkan, bukan dihapus.
  */
 import React, { useMemo, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import {
   FaUpload,
 } from 'react-icons/fa';
 import StrukturHierarki from '@/components/StrukturHierarki/StrukturHierarki';
-import { formatRupiah, indeksHierarki } from '@/components/StrukturHierarki/hierarkiUtils';
+import { indeksHierarki } from '@/components/StrukturHierarki/hierarkiUtils';
 import ToastViewport from '@/components/ToastViewport';
 import { useAuth } from '@/context/AuthContext';
 import { PANJANG } from '@/utils/batas';
@@ -26,14 +27,14 @@ import { ADMIN, GOLD, STATUS, T } from '@/utils/uiTokens';
 import { LABEL_TINGKAT } from '../../makPohon';
 import { useDipa } from '../../useDipa';
 import { useMakTahun } from '../../useMakTahun';
+import IsianSisaAwal from '../components/IsianSisaAwal';
 import KartuDipa from '../components/KartuDipa';
 import MakCopyModal from '../components/MakCopyModal';
 import MakImportModal from '../components/MakImportModal';
 import MakRekap from '../components/MakRekap';
-import ModalSisaAwal from '../components/ModalSisaAwal';
 import { useRekapMak } from '../hooks/useMakData';
+import { HALAMAN } from '../kelas';
 import {
-  aturRealisasiAwal,
   hapusNodeMak,
   idNodeBaru,
   salinTahun,
@@ -46,6 +47,7 @@ import {
   BULAN_NAMES,
   HIERARKI_MAK,
   TINGKAT_DARI_LABEL,
+  bacaSisaAwal,
   buatAgregat,
   rencanaImportCsv,
   templateCsvMak,
@@ -65,10 +67,8 @@ export default function MakSetup() {
   const [tahun, setTahun] = useState(tahunIni);
   const [tahunTeks, setTahunTeks] = useState(() => String(tahunIni()));
   const [bulan, setBulan] = useState(() => Number(tanggalIso().slice(5, 7)));
-  const [rekapTertutup, setRekapTertutup] = useState(() => new Set());
   const [copyKe, setCopyKe] = useState(null); // null = jendela tertutup
   const [importOpen, setImportOpen] = useState(false);
-  const [sisaItem, setSisaItem] = useState(null); // node Item yang Sisa Awal-nya diatur
   const [sibuk, setSibuk] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -105,7 +105,7 @@ export default function MakSetup() {
   };
 
   // ─── Simpan / hapus node (dari StrukturHierarki) ──────────────────────────
-  const simpanNode = async ({ mode, id, parentId, type, kode, name, pagu, aktif }) => {
+  const simpanNode = async ({ mode, id, parentId, type, kode, name, pagu, sisaAwal, aktif }) => {
     if (!terbuka)
       throw galatPengguna(
         `Anggaran ${tahun} sudah ditutup; hanya Super Admin yang bisa mengubahnya.`,
@@ -118,6 +118,11 @@ export default function MakSetup() {
     if (tingkat === 'item' && !(Number.isInteger(pagu) && pagu >= 0 && pagu <= 1e12)) {
       throw galatPengguna('Pagu harus berupa rupiah bulat.');
     }
+    const awal = bacaSisaAwal(sisaAwal, pagu, indeks.byId.get(id)?.realisasiAwal);
+    if (tingkat === 'item' && !awal.sah) {
+      throw galatPengguna('Sisa Awal harus rupiah bulat dan tidak melebihi Pagu.');
+    }
+    const { realisasiAwal } = awal;
     if (mode !== 'edit' && tingkat === 'tahun') {
       if (akarTahun) throw galatPengguna(`Tahun anggaran ${tahun} sudah ada.`);
       if (name !== String(tahun)) {
@@ -127,10 +132,19 @@ export default function MakSetup() {
       }
     }
     try {
-      if (mode === 'edit') await ubahNode(id, { tingkat, kode, nama: name, pagu, aktif }, uid);
+      if (mode === 'edit')
+        await ubahNode(id, { tingkat, kode, nama: name, pagu, realisasiAwal, aktif }, uid);
       else {
         await tambahNode(
-          { tahunAnggaran: tahun, tingkat, kode, nama: name, indukId: parentId, pagu },
+          {
+            tahunAnggaran: tahun,
+            tingkat,
+            kode,
+            nama: name,
+            indukId: parentId,
+            pagu,
+            realisasiAwal,
+          },
           uid,
         );
       }
@@ -233,31 +247,10 @@ export default function MakSetup() {
     }
   };
 
-  const simpanSisaAwal = async (realisasiAwal) => {
-    setSibuk(true);
-    try {
-      await aturRealisasiAwal(sisaItem.id, realisasiAwal, uid);
-      showToast(`Sisa Awal ${sisaItem.kode || sisaItem.name} tersimpan.`);
-      setSisaItem(null);
-    } catch (err) {
-      showToast(pesanGalat(err, 'Gagal menyimpan Sisa Awal.'), 'error');
-    } finally {
-      setSibuk(false);
-    }
-  };
-
   // ─── Tampilan ─────────────────────────────────────────────────────────────
-  const toggleRekap = (id) =>
-    setRekapTertutup((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-
-  const slotToolbar = ({ view, mencari }) => (
+  const slotToolbar = ({ mencari }) => (
     <>
-      {!mencari && (view === 'rekap' || view === 'columns') && (
+      {!mencari && (
         <div className="flex items-center gap-[7px] shrink-0">
           <FaFilter size={11} className={T.inkMuted} />
           <select
@@ -305,97 +298,86 @@ export default function MakSetup() {
     </>
   );
 
+  // Jendela Tambah/Edit: tingkat Item punya Sisa Awal di bawah Pagu
+  const isianItem = (data, ubah) =>
+    data.type === LABEL_TINGKAT.item && (
+      <IsianSisaAwal
+        data={data}
+        ubah={ubah}
+        awalLama={indeks.byId.get(data.id)?.realisasiAwal || 0}
+        realisasiAplikasi={Number(rekap?.item?.[data.id]?.total) || 0}
+      />
+    );
+
   const viewRekap = {
     key: 'rekap',
     label: 'Rekap',
     icon: FaTable,
-    render: () => (
-      <MakRekap
-        indeks={indeks}
-        agregat={agregat}
-        tertutup={rekapTertutup}
-        onToggle={toggleRekap}
-        onAturSisa={terbuka ? setSisaItem : undefined}
-      />
-    ),
-  };
-
-  const detailKolom = (node) => {
-    const a = agregat(node.id);
-    return [
-      ['Pagu', `Rp ${formatRupiah(a.pagu)}`],
-      ...(node.realisasiAwal > 0
-        ? [['Terpakai di luar aplikasi', `Rp ${formatRupiah(node.realisasiAwal)}`]]
-        : []),
-      ['Realisasi', `Rp ${formatRupiah(a.realisasi)}`],
-      ['Sisa', `Rp ${formatRupiah(a.sisa)}`],
-    ];
+    render: (ctx) => <MakRekap {...ctx} tahun={tahun} agregat={agregat} bolehUbah={terbuka} />,
   };
 
   return (
-    <div className={`min-h-full ${T.ground}`}>
-      <div className={ADMIN.page}>
-        <section className={ADMIN.card}>
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className={ADMIN.h1}>Struktur MAK</h1>
-              <p className={ADMIN.sub}>
-                Tahun → Program → Kegiatan → KRO → Output → Komponen → Sub Komponen → Akun → Item
-              </p>
-            </div>
-            <label className={`flex items-center gap-2 text-[12.5px] font-semibold ${T.ink2}`}>
-              Tahun Anggaran
-              <input
-                type="number"
-                min={TAHUN_MIN}
-                max={TAHUN_MAKS}
-                className={`${ADMIN.control} w-[86px]`}
-                value={tahunTeks}
-                onChange={(e) => ubahTahun(e.target.value)}
-              />
-            </label>
+    <div className={HALAMAN}>
+      <section>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className={ADMIN.h1}>Struktur MAK</h1>
+            <p className={ADMIN.sub}>
+              Tahun → Program → Kegiatan → KRO → Output → Komponen → Sub Komponen → Akun → Item
+            </p>
           </div>
-
-          {!terbuka && (
-            <div className={`${ADMIN.warnBanner} mb-4`}>
-              <FaExclamationTriangle size={12} className="shrink-0 mt-0.5" />
-              <span>
-                Anggaran {tahun} sudah ditutup: struktur hanya bisa dilihat. Perubahan hanya oleh
-                Super Admin.
-              </span>
-            </div>
-          )}
-
-          {/* Kunci harus beda dengan StrukturHierarki di bawah: kunci kembar dalam satu induk
-              membuat kartu lama tidak dibuang React sehingga menumpuk setiap ganti tahun. */}
-          <KartuDipa
-            key={`dipa-${tahun}`}
-            tahun={tahun}
-            tahunNodeId={akarTahun?.id || ''}
-            dipa={dipa}
-            bolehUbah={terbuka}
-            onSimpan={simpanDataDipa}
-          />
-
-          {memuat ? (
-            <p className={ADMIN.empty}>Memuat struktur MAK...</p>
-          ) : (
-            <StrukturHierarki
-              key={`struktur-${tahun}`}
-              nodes={tampil}
-              hierarchy={HIERARKI_MAK}
-              denganPagu
-              denganStatus
-              viewTambahan={[viewRekap]}
-              slotToolbar={slotToolbar}
-              detailKolom={detailKolom}
-              onSimpan={simpanNode}
-              onHapus={hapusNode}
-              pesanPohonKosong={`Belum ada struktur MAK ${tahun}. Tambahkan Tahun ${tahun} lewat tampilan Explorer, Import CSV, atau Copy Tahun dari tahun sebelumnya.`}
+          <label className={`flex items-center gap-2 text-[12.5px] font-semibold ${T.ink2}`}>
+            Tahun Anggaran
+            <input
+              type="number"
+              min={TAHUN_MIN}
+              max={TAHUN_MAKS}
+              className={`${ADMIN.control} w-[86px]`}
+              value={tahunTeks}
+              onChange={(e) => ubahTahun(e.target.value)}
             />
-          )}
-        </section>
-      </div>
+          </label>
+        </div>
+
+        {!terbuka && (
+          <div className={`${ADMIN.warnBanner} mb-4`}>
+            <FaExclamationTriangle size={12} className="shrink-0 mt-0.5" />
+            <span>
+              Anggaran {tahun} sudah ditutup: struktur hanya bisa dilihat. Perubahan hanya oleh
+              Super Admin.
+            </span>
+          </div>
+        )}
+
+        {/* Kunci harus beda dengan StrukturHierarki di bawah: kunci kembar dalam satu induk
+              membuat kartu lama tidak dibuang React sehingga menumpuk setiap ganti tahun. */}
+        <KartuDipa
+          key={`dipa-${tahun}`}
+          tahun={tahun}
+          tahunNodeId={akarTahun?.id || ''}
+          dipa={dipa}
+          bolehUbah={terbuka}
+          onSimpan={simpanDataDipa}
+        />
+
+        {memuat ? (
+          <p className={ADMIN.empty}>Memuat struktur MAK...</p>
+        ) : (
+          <StrukturHierarki
+            key={`struktur-${tahun}`}
+            nodes={tampil}
+            hierarchy={HIERARKI_MAK}
+            denganPagu
+            denganStatus
+            hanyaTambahan
+            viewTambahan={[viewRekap]}
+            slotToolbar={slotToolbar}
+            isianTambahan={isianItem}
+            onSimpan={simpanNode}
+            onHapus={hapusNode}
+          />
+        )}
+      </section>
 
       {copyKe !== null && (
         <MakCopyModal
@@ -413,15 +395,6 @@ export default function MakSetup() {
           onClose={() => setImportOpen(false)}
           onDownloadTemplate={downloadTemplate}
           onSubmit={prosesImport}
-          sibuk={sibuk}
-        />
-      )}
-      {sisaItem && (
-        <ModalSisaAwal
-          item={sisaItem}
-          realisasiAplikasi={Number(rekap?.item?.[sisaItem.id]?.total) || 0}
-          onClose={() => setSisaItem(null)}
-          onSubmit={simpanSisaAwal}
           sibuk={sibuk}
         />
       )}

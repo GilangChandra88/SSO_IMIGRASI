@@ -30,7 +30,7 @@ export default function KartuDipa({ tahun, tahunNodeId, dipa, bolehUbah, onSimpa
 
   return (
     <div
-      className={`flex flex-col gap-3 rounded-xl border px-4 py-3 mb-4 sm:flex-row sm:items-center ${T.border} ${T.surface2}`}
+      className={`flex flex-col gap-3 rounded-xl border px-4 py-2 mb-4 sm:flex-row sm:items-center ${T.border} ${T.surface2}`}
     >
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <FaFileInvoice size={14} className={`shrink-0 ${T.inkMuted}`} />
@@ -92,7 +92,7 @@ export default function KartuDipa({ tahun, tahunNodeId, dipa, bolehUbah, onSimpa
         tahunNodeId && (
           <button
             type="button"
-            className={`${ADMIN.btnGhost} inline-flex items-center gap-1.5 self-start sm:self-auto`}
+            className={`inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1.5 rounded-lg border text-[12.5px] font-semibold whitespace-nowrap cursor-pointer ${T.borderStrong} ${T.ink} ${T.hoverSurface2}`}
             onClick={() => setIsian({ nomor: dipa?.nomor || '', tanggal: dipa?.tanggal || '' })}
           >
             <FaPen size={10} />

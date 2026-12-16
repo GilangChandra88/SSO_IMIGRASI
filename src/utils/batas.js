@@ -80,6 +80,7 @@ export const UKURAN_BERKAS = Object.freeze({
 export const LIMIT_KUERI = Object.freeze({
   halaman: 50, // daftar berhalaman umum: lpj_ringkas, lpj_drpp
   realisasi: 100,
+  perubahanMak: 100, // mak_perubahan per tahun anggaran (History MAK)
   nomorSurat: 100,
   kodeSurat: 2000,
   makNode: 5000,

@@ -674,6 +674,59 @@ cek(
   JSON.stringify(logAwal),
 );
 
+// Riwayat perubahan MAK (History MAK) + urungkan
+const riwayatMak = async (nodeId, saring = () => true) =>
+  (await daftar('mak_perubahan', ['nodeId', nodeId])).filter(saring);
+const urungkan = (perubahanId, token = T0.keu) =>
+  panggil('urungkanPerubahanMak', { perubahanId }, token);
+const rwMak = await sampai(async () => {
+  const l = await riwayatMak('I3');
+  return l.length === 2 ? l : null;
+});
+const rwPagu = rwMak?.find((x) => x.sebelum?.pagu === 1000000);
+const rwAwal = rwMak?.find((x) => x.sesudah?.realisasiAwal === 500000);
+cek(
+  'pagu & Sisa Awal tercatat di riwayat MAK (nilai lama, baru, pelaku, induk)',
+  rwPagu?.sesudah?.pagu === 2000000 &&
+    rwAwal?.sebelum?.realisasiAwal === 0 &&
+    rwAwal?.dibuatOleh === AKUN.keu.uid &&
+    rwAwal?.salinan?.indukKode === '524113' &&
+    rwAwal?.status === 'aktif',
+  JSON.stringify(rwMak),
+);
+cek(
+  'pegawai mengurungkan perubahan MAK ditolak',
+  (await urungkan(rwAwal?.id, T0.pg)).galat === 'PERMISSION_DENIED',
+);
+cek(
+  'mengurungkan perubahan lama yang sudah ditimpa perubahan baru ditolak',
+  (await urungkan(rwPagu?.id)).galat === 'FAILED_PRECONDITION',
+);
+r = await urungkan(rwAwal?.id);
+let i3 = await baca('owner', 'mak_node/I3');
+cek(
+  'urungkan Sisa Awal → kembali 0, pagu tetap',
+  r.hasil?.jumlah === 1 && i3?.realisasiAwal === 0 && i3?.pagu === 2000000,
+  JSON.stringify({ r, i3 }),
+);
+cek('mengurungkan dua kali ditolak', (await urungkan(rwAwal?.id)).galat === 'FAILED_PRECONDITION');
+r = await urungkan(rwPagu?.id);
+i3 = await baca('owner', 'mak_node/I3');
+cek(
+  'lalu urungkan pagu → kembali 1 juta',
+  r.hasil?.jumlah === 1 && i3?.pagu === 1000000,
+  JSON.stringify({ r, i3 }),
+);
+await new Promise((f) => setTimeout(f, 4000)); // beri waktu pemicu: tidak boleh ada catatan ganda
+const rwAkhir = await riwayatMak('I3');
+cek(
+  'pengurungan tercatat sekali, catatan lama ditandai diurungkan',
+  rwAkhir.length === 4 &&
+    rwAkhir.filter((x) => x.status === 'diurungkan').length === 2 &&
+    rwAkhir.filter((x) => x.dariPerubahan).length === 2,
+  JSON.stringify(rwAkhir),
+);
+
 cek(
   'pegawai menghapus node MAK ditolak',
   (await panggil('hapusNodeMak', { nodeId: 'A2' }, T0.pg)).galat === 'PERMISSION_DENIED',
@@ -686,6 +739,25 @@ cek(
     !(await baca('owner', 'mak_node/I3')),
   JSON.stringify(r),
 );
+const [rwHapus] = await riwayatMak('A2', (x) => x.jenis === 'hapus');
+r = await urungkan(rwHapus?.id);
+i3 = await baca('owner', 'mak_node/I3');
+cek(
+  'urungkan hapus → Akun + turunannya kembali dengan ID dan isi semula',
+  rwHapus?.jumlahNode === 3 &&
+    r.hasil?.jumlah === 3 &&
+    (await baca('owner', 'mak_node/A2'))?.kode === '524113' &&
+    i3?.pagu === 1000000 &&
+    i3?.indukId === 'A2',
+  JSON.stringify({ rwHapus, r, i3 }),
+);
+await panggil('hapusNodeMak', { nodeId: 'I3' }, T0.keu);
+const [rwAnak] = await riwayatMak('I3', (x) => x.jenis === 'hapus');
+await panggil('hapusNodeMak', { nodeId: 'A2' }, T0.keu);
+cek(
+  'urungkan hapus Item yang Akunnya sudah dihapus ditolak',
+  (await urungkan(rwAnak?.id)).galat === 'FAILED_PRECONDITION',
+);
 r = await panggil('hapusNodeMak', { nodeId: 'A1' }, T0.keu);
 const a1 = await baca('owner', 'mak_node/A1');
 const i1 = await baca('owner', 'mak_node/I1');
@@ -694,6 +766,26 @@ cek(
   r.hasil?.dinonaktifkan === 2 && a1?.aktif === false && i1?.aktif === false,
   JSON.stringify({ r, a1: a1?.aktif, i1: i1?.aktif }),
 );
+await new Promise((f) => setTimeout(f, 4000));
+const rwNonaktif = await riwayatMak('A1');
+const rwNonaktifAnak = await riwayatMak('I1', (x) => x.sesudah?.aktif === false);
+cek(
+  'menonaktifkan cabang tercatat satu kali untuk seluruh cabang',
+  rwNonaktif.length === 1 &&
+    rwNonaktif[0].jenis === 'nonaktif' &&
+    rwNonaktif[0].jumlahNode === 2 &&
+    rwNonaktifAnak.length === 0,
+  JSON.stringify({ rwNonaktif, rwNonaktifAnak }),
+);
+r = await urungkan(rwNonaktif[0]?.id);
+cek(
+  'urungkan penonaktifan → cabang aktif lagi',
+  r.hasil?.jumlah === 2 &&
+    (await baca('owner', 'mak_node/A1'))?.aktif === true &&
+    (await baca('owner', 'mak_node/I1'))?.aktif === true,
+  JSON.stringify(r),
+);
+await panggil('hapusNodeMak', { nodeId: 'A1' }, T0.keu);
 const logMak = (await daftar('sistem_log')).map((x) => x.aksi);
 cek(
   'sistem_log mencatat Batal/Pulihkan dan hapus/nonaktifkan node',

@@ -1159,6 +1159,27 @@ await cek(
 );
 await cek('menulis realisasi dari klien', false, buat(U.keu, 'mak_realisasi/R1', { jumlah: 1 }));
 await cek('pegawai membaca realisasi', false, daftar(U.pg, 'mak_realisasi', { limit: 10 }));
+await cek(
+  'Keuangan membaca riwayat perubahan MAK',
+  true,
+  daftar(U.keu, 'mak_perubahan', { limit: 100 }),
+);
+await cek('riwayat perubahan MAK tanpa limit', false, daftar(U.keu, 'mak_perubahan'));
+await cek(
+  'pegawai membaca riwayat perubahan MAK',
+  false,
+  daftar(U.pg, 'mak_perubahan', { limit: 10 }),
+);
+await cek(
+  'Keuangan menulis riwayat perubahan MAK',
+  false,
+  buat(U.keu, 'mak_perubahan/P1', { jenis: 'ubah' }),
+);
+await cek(
+  'Keuangan membaca simpanan node terhapus',
+  false,
+  daftar(U.keu, 'simpanan', { limit: 10, induk: 'mak_perubahan/P1' }),
+);
 
 // ── Persuratan ────────────────────────────────────────────────────────────
 await cek(

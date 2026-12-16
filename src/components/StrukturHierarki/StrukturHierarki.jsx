@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FaColumns, FaFolder, FaSearch, FaSitemap } from 'react-icons/fa';
 import { showToast } from '@/utils/toastStore';
 import { ADMIN, FONT, STATUS, T } from '@/utils/uiTokens';
-import { ANIM } from '@/utils/animasi';
+import { ANIM, hapusBaris } from '@/utils/animasi';
 import ExplorerView from './ExplorerView';
 import KolomView from './KolomView';
 import NodeModal from './NodeModal';
@@ -28,9 +28,14 @@ const MAKS_HASIL = 120;
  * @param {string[]} props.hierarchy        urutan tingkat, mis. ['Tahun', ..., 'Item']
  * @param {boolean} [props.denganPagu]      tingkat terakhir punya Pagu (MAK)
  * @param {boolean} [props.denganStatus]    jendela Edit punya pilihan Aktif/nonaktif (MAK)
- * @param {{key,label,icon,render}[]} [props.viewTambahan]  tampilan sebelum Pohon (render(indeks))
+ * @param {{key,label,icon,render}[]} [props.viewTambahan]  tampilan sebelum Pohon; render(ctx) menerima
+ *   konteks yang sama dengan Pohon { indeks, hierarchy, aksi, tertutup, onToggle, sorotId, wadahRef, … }
+ * @param {boolean} [props.hanyaTambahan]   tanpa Pohon/Explorer/Kolom: hanya `viewTambahan` (MAK Setup);
+ *   tombol Hapus ada di jendela Edit
  * @param {(ctx:{view:string, mencari:boolean}) => React.ReactNode} [props.slotToolbar]
  * @param {(node) => [string, React.ReactNode][]} [props.detailKolom]
+ * @param {(data, ubah) => React.ReactNode} [props.isianTambahan]  isian lain di jendela Tambah/Edit;
+ *   nilainya (`ubah({ kunci: nilai })`) ikut diteruskan ke onSimpan
  * @param {(data) => Promise<void>} props.onSimpan  data { mode, id, parentId, type, kode, name, pagu, aktif }
  * @param {(ids: string[]) => Promise<string|void>} props.onHapus  boleh mengembalikan pesan sukses
  *   onSimpan/onHapus boleh melempar galat ber-`pesan` untuk ditampilkan apa adanya di toast
@@ -42,15 +47,17 @@ export default function StrukturHierarki({
   denganPagu = false,
   denganStatus = false,
   viewTambahan = [],
+  hanyaTambahan = false,
   slotToolbar,
   detailKolom,
+  isianTambahan,
   onSimpan,
   onHapus,
   pesanPohonKosong = 'Belum ada data. Tambahkan lewat tampilan Explorer.',
 }) {
   const indeks = useMemo(() => indeksHierarki(nodes), [nodes]);
   const tipeAkhir = hierarchy[hierarchy.length - 1];
-  const views = [...viewTambahan, ...VIEW_BAWAAN];
+  const views = hanyaTambahan ? viewTambahan : [...viewTambahan, ...VIEW_BAWAAN];
 
   const [view, setView] = useState(views[0].key);
   const [cari, setCari] = useState('');
@@ -63,9 +70,9 @@ export default function StrukturHierarki({
   const [sibuk, setSibuk] = useState(false);
   const pohonRef = useRef(null);
 
-  // Hasil cari yang dipilih: gulir ke barisnya di Pohon, lalu sorotan memudar
+  // Hasil cari yang dipilih: gulir ke barisnya di Pohon (atau tampilan tambahan), lalu sorotan memudar
   useEffect(() => {
-    if (!sorotId || view !== 'tree' || !pohonRef.current) return;
+    if (!sorotId || !pohonRef.current) return;
     const baris = pohonRef.current.querySelector(`[data-node-id="${CSS.escape(sorotId)}"]`);
     baris?.scrollIntoView({ block: 'center' });
   }, [sorotId, view]);
@@ -91,7 +98,7 @@ export default function StrukturHierarki({
     });
 
   const aksi = {
-    tambah: (parentId, type) =>
+    tambah: (parentId, type, awal = {}) =>
       setModal({
         mode: 'add',
         parentId,
@@ -101,6 +108,7 @@ export default function StrukturHierarki({
         pagu: '',
         aktif: true,
         error: false,
+        ...awal,
       }),
     ubah: (id) => {
       const n = indeks.byId.get(id);
@@ -133,6 +141,14 @@ export default function StrukturHierarki({
     },
   };
 
+  // Hapus dari jendela Edit: jendela ditutup dulu, lalu barisnya keluar dan datanya dihapus
+  const hapusDariModal = () => {
+    const { id } = modal;
+    setModal(null);
+    const baris = pohonRef.current?.querySelector(`[data-node-id="${CSS.escape(id)}"]`);
+    hapusBaris(baris, () => aksi.hapus(id), { geser: false });
+  };
+
   const simpanModal = async () => {
     if (!modal.name.trim()) {
       setModal({ ...modal, error: true });
@@ -140,7 +156,9 @@ export default function StrukturHierarki({
     }
     setSibuk(true);
     try {
+      const { error: _error, ...isian } = modal;
       await onSimpan({
+        ...isian,
         mode: modal.mode,
         id: modal.id,
         parentId: modal.parentId,
@@ -175,7 +193,7 @@ export default function StrukturHierarki({
     setCari('');
     bukaCabang(idLeluhur(indeks, n.id));
     setSorotId(n.id);
-    setView('tree');
+    setView(hanyaTambahan ? views[0].key : 'tree');
   };
 
   const ctx = { indeks, hierarchy, tipeAkhir, denganPagu, pendingHapus, aksi, sibuk };
@@ -196,28 +214,30 @@ export default function StrukturHierarki({
           />
         </div>
         {slotToolbar?.({ view, mencari: !!q })}
-        <div className={ADMIN.seg} role="tablist" aria-label="Pilihan tampilan">
-          {views.map((v) => {
-            const Icon = v.icon;
-            const aktif = view === v.key && !q;
-            return (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={aktif}
-                key={v.key}
-                className={aktif ? ADMIN.segActive : ADMIN.segBtn}
-                onClick={() => {
-                  setCari('');
-                  setView(v.key);
-                }}
-              >
-                <Icon size={12} />
-                {v.label}
-              </button>
-            );
-          })}
-        </div>
+        {views.length > 1 && (
+          <div className={ADMIN.seg} role="tablist" aria-label="Pilihan tampilan">
+            {views.map((v) => {
+              const Icon = v.icon;
+              const aktif = view === v.key && !q;
+              return (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={aktif}
+                  key={v.key}
+                  className={aktif ? ADMIN.segActive : ADMIN.segBtn}
+                  onClick={() => {
+                    setCari('');
+                    setView(v.key);
+                  }}
+                >
+                  <Icon size={12} />
+                  {v.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div key={q ? 'cari' : view} className={ANIM.muncul}>
@@ -262,7 +282,13 @@ export default function StrukturHierarki({
             )}
           </div>
         ) : viewTambahanAktif ? (
-          viewTambahanAktif.render(indeks)
+          viewTambahanAktif.render({
+            ...ctx,
+            wadahRef: pohonRef,
+            tertutup,
+            onToggle: toggle,
+            sorotId,
+          })
         ) : view === 'tree' ? (
           <PohonView
             {...ctx}
@@ -285,6 +311,9 @@ export default function StrukturHierarki({
           setData={setModal}
           denganPagu={denganPagu && modal.type === tipeAkhir}
           denganStatus={denganStatus && modal.mode === 'edit'}
+          isianTambahan={isianTambahan}
+          onHapus={hanyaTambahan ? hapusDariModal : undefined}
+          jumlahIsi={modal.id ? idKeturunan(indeks, modal.id).length : 0}
           onTutup={() => setModal(null)}
           onSimpan={simpanModal}
           sibuk={sibuk}

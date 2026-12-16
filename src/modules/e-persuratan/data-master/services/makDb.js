@@ -56,19 +56,18 @@ function dataNodeBaru({ tahunAnggaran, tingkat, kode, nama, indukId, pagu, reali
 
 export const tambahNode = (data, uid) => setDoc(doc(kolNode()), dataNodeBaru(data, uid));
 
-/** Ubah kode/nama (+ pagu untuk Item, + status aktif). Tingkat, induk, dan tahun tetap. */
-export const ubahNode = (id, { tingkat, kode, nama, pagu, aktif }, uid) =>
+/**
+ * Ubah kode/nama (+ pagu & `realisasiAwal` untuk Item, + status aktif). Tingkat, induk, dan tahun
+ * tetap. Sisa Awal disimpan sebagai `realisasiAwal` = pagu − sisa awal.
+ */
+export const ubahNode = (id, { tingkat, kode, nama, pagu, realisasiAwal, aktif }, uid) =>
   updateDoc(doc(kolNode(), id), {
     kode: String(kode || '').trim(),
     nama: String(nama || '').trim(),
-    ...(tingkat === 'item' ? { pagu: keRupiah(pagu) } : {}),
+    ...(tingkat === 'item' ? { pagu: keRupiah(pagu), realisasiAwal: keRupiah(realisasiAwal) } : {}),
     ...(typeof aktif === 'boolean' ? { aktif } : {}),
     ...jejakUbah(uid),
   });
-
-/** Sisa Awal Item disimpan sebagai `realisasiAwal` = pagu − sisa awal (rules: 0 … pagu). */
-export const aturRealisasiAwal = (id, realisasiAwal, uid) =>
-  updateDoc(doc(kolNode(), id), { realisasiAwal: keRupiah(realisasiAwal), ...jejakUbah(uid) });
 
 const BATAS_BATCH = 450;
 
@@ -177,8 +176,20 @@ export function kueriRealisasi({ tahunAnggaran, bulan = 0, setelah = null }) {
   );
 }
 
-export async function ambilRealisasiBerikutnya(opsi, setelah) {
-  const snap = await getDocs(kueriRealisasi({ ...opsi, setelah }));
+/** 100 perubahan MAK Setup terbaru per halaman untuk satu tahun anggaran (`mak_perubahan`). */
+export function kueriPerubahan({ tahunAnggaran, setelah = null }) {
+  return query(
+    collection(db, KOLEKSI.makPerubahan),
+    where('tahunAnggaran', '==', tahunAnggaran),
+    orderBy('dibuatPada', 'desc'),
+    ...(setelah ? [startAfter(setelah)] : []),
+    limit(LIMIT_KUERI.perubahanMak),
+  );
+}
+
+/** Satu halaman berikutnya dari kueri daftar. */
+export async function ambilHalaman(kueri) {
+  const snap = await getDocs(kueri);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
@@ -194,3 +205,5 @@ export const hapusNodeMak = (nodeId) => panggil('hapusNodeMak', { nodeId });
 export const batalkanRealisasi = (realisasiId, alasan) =>
   panggil('batalkanRealisasi', { realisasiId, alasan });
 export const pulihkanRealisasi = (realisasiId) => panggil('pulihkanRealisasi', { realisasiId });
+/** Urungkan satu perubahan MAK Setup (`mak_perubahan`). @returns {Promise<{ jumlah: number }>} */
+export const urungkanPerubahan = (perubahanId) => panggil('urungkanPerubahanMak', { perubahanId });

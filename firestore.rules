@@ -777,6 +777,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Riwayat perubahan MAK (History MAK); subkoleksi `simpanan` hanya dibaca Function
+    match /mak_perubahan/{id} {
+      allow get: if keuangan();
+      allow list: if keuangan() && batasDaftar(100);
+      allow write: if false; // ditulis Function
+    }
+
     function kunciDipa() { return ['tahunAnggaran', 'nomor', 'tanggal', 'tahunNodeId'].concat(kunciAudit()); }
     function dipaSah(d, t) {
       return tahun(d.tahunAnggaran) && t == string(d.tahunAnggaran)

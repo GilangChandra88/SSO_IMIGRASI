@@ -30,6 +30,7 @@ const KOLEKSI = {
   makNode: 'mak_node',
   makRealisasi: 'mak_realisasi',
   makRekap: 'mak_rekap',
+  makPerubahan: 'mak_perubahan',
   suratKode: 'surat_kode',
   suratNomor: 'surat_nomor',
   inventoryKategori: 'inventory_kategori',

@@ -35,6 +35,7 @@ export const KOLEKSI = Object.freeze({
   makRealisasi: 'mak_realisasi',
   makRekap: 'mak_rekap',
   makDipa: 'mak_dipa',
+  makPerubahan: 'mak_perubahan',
 
   // Persuratan
   suratKode: 'surat_kode',

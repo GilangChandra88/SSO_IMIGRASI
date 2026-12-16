@@ -73,6 +73,41 @@ export function buatAgregat(indeks, rekap, bulan) {
   return hitung;
 }
 
+/**
+ * Isian Sisa Awal di jendela Item → `realisasiAwal` = pagu − sisa awal. `sisaAwal` null/undefined =
+ * tidak disentuh: realisasiAwal lama tetap. Boleh minus (realisasi melampaui pagu), tidak boleh
+ * melebihi pagu.
+ */
+export function bacaSisaAwal(sisaAwal, pagu, awalLama = 0) {
+  if (sisaAwal == null) return { sah: true, realisasiAwal: awalLama };
+  const angka = String(sisaAwal).trim() === '' ? NaN : Number(sisaAwal);
+  const sah = Number.isInteger(angka) && angka <= pagu && pagu - angka <= 1e12;
+  return { sah, realisasiAwal: sah ? pagu - angka : awalLama };
+}
+
+/**
+ * Baris "lama → baru" satu catatan `mak_perubahan` jenis `ubah` untuk History MAK. `realisasiAwal`
+ * ditampilkan sebagai Sisa Awal (= pagu − realisasiAwal).
+ * @returns {{ label: string, lama: string|number, baru: string|number, uang?: boolean }[]}
+ */
+export function rincianPerubahan({ sebelum, sesudah }) {
+  const a = sebelum || {};
+  const b = sesudah || {};
+  const hasil = [];
+  if ('pagu' in b) {
+    if (a.pagu !== b.pagu) hasil.push({ label: 'Pagu', lama: a.pagu, baru: b.pagu, uang: true });
+    const [lama, baru] = [a.pagu - a.realisasiAwal, b.pagu - b.realisasiAwal];
+    if (lama !== baru) hasil.push({ label: 'Sisa Awal', lama, baru, uang: true });
+  }
+  if ('kode' in b) hasil.push({ label: 'Kode', lama: a.kode, baru: b.kode });
+  if ('nama' in b) hasil.push({ label: 'Nama', lama: a.nama, baru: b.nama });
+  if ('aktif' in b) {
+    const teks = (v) => (v ? 'Aktif' : 'Nonaktif');
+    hasil.push({ label: 'Status', lama: teks(a.aktif), baru: teks(b.aktif) });
+  }
+  return hasil;
+}
+
 /** Pengurai CSV sederhana (tanda kutip ganda, koma, CRLF). */
 export function parseCSV(text) {
   const result = [];
