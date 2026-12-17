@@ -4,6 +4,7 @@ import { itemDiAkun } from '../../../makPohon';
 import { transaksiKosong } from '../../utils/modelKosong';
 import { formatTanggal } from '../../utils/formatTanggal';
 import { transaksiLengkap } from '../../utils/lpjLogic';
+import CatatanVersiMak from '../../components/CatatanVersiMak';
 import TransaksiTable from '../../components/TransaksiTable';
 import Field from '../../ui/Field';
 import BannerEditFase from '../../components/BannerEditFase';
@@ -31,10 +32,12 @@ export default function StepLPJ({ ctx }) {
   const sp = pack.sp || {};
   const spd = pack.spd || {};
   const kepada = sp.kepada || [];
-  const { lpj } = pf;
+  // Akun & Item mengikuti versi MAK yang berlaku di tanggal Surat Perintah (lihat useMakForm)
+  const lpj = { ...pf.lpj, transaksi: mak.transaksi };
+  const denganTransaksi = (prev) => ({ ...prev, lpj: { ...prev.lpj, transaksi: mak.transaksi } });
   const setLpj = (patch) => setPf((prev) => ({ ...prev, lpj: { ...prev.lpj, ...patch } }));
-  const akun = mak.byId[spd.mak?.akunNodeId];
-  const akunItems = itemDiAkun(mak.nodes, spd.mak?.akunNodeId);
+  const akun = mak.byId[mak.mak?.akunNodeId];
+  const akunItems = itemDiAkun(mak.nodes, akun?.id);
   const total = lpj.transaksi.reduce((s, t) => s + (Number.isInteger(t.jumlah) ? t.jumlah : 0), 0);
 
   const sudahSelesai = ctx.sudahSelesai('lpj');
@@ -48,14 +51,14 @@ export default function StepLPJ({ ctx }) {
     if (tandaiGalat(e)) return;
     if (sudahSelesai) {
       // Nomor LPJ tetap; realisasi MAK disesuaikan Function dengan transaksi terbaru
-      ctx.simpanPerubahan(ctx.pfRef.current, 'Perubahan LPJ & SPBy tersimpan.');
+      ctx.simpanPerubahan(denganTransaksi(ctx.pfRef.current), 'Perubahan LPJ & SPBy tersimpan.');
       return;
     }
     askConfirm({
       label: 'LPJ & SPBy (Pack Dokumen)',
       teksProses: 'Menerbitkan nomor LPJ…',
       onYes: async () => {
-        const hasil = await persist(ctx.pfRef.current, {
+        const hasil = await persist(denganTransaksi(ctx.pfRef.current), {
           quiet: true,
           selesaikanSpby: true, // kunci + nomor LPJ + realisasi MAK (satu transaksi di server)
           tahanLangkah: true, // tetap di form ini sampai pindah ke Detail
@@ -141,7 +144,8 @@ export default function StepLPJ({ ctx }) {
           <h3 className={FORM.cardTitle}>Detail Transaksi</h3>
           <p className={FORM.cardSub}>Pelaksana · Item · Jumlah</p>
         </div>
-        {spd.mak?.akunNodeId ? (
+        <CatatanVersiMak data={mak} />
+        {mak.mak?.akunNodeId ? (
           <div
             className={`flex items-center gap-2 px-3 py-2 mb-3.5 rounded-lg border text-xs ${STATUS.infoBg} ${STATUS.infoBorder} ${STATUS.infoInk}`}
           >
@@ -157,7 +161,14 @@ export default function StepLPJ({ ctx }) {
           >
             <FaInfoCircle size={13} className="shrink-0" />
             <span>
-              Pilih <strong>Akun MAK</strong> di tahap SPD untuk mengaktifkan pilihan item
+              Pilih <strong>Akun MAK</strong> di langkah SPD untuk mengaktifkan pilihan item
+              <button
+                type="button"
+                onClick={() => ctx.goStep('spd')}
+                className="ml-1.5 font-bold underline underline-offset-2"
+              >
+                Buka langkah SPD
+              </button>
             </span>
           </div>
         )}

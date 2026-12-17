@@ -732,21 +732,25 @@ service cloud.firestore {
     // MAK & ANGGARAN
     // ════════════════════════════════════════════════════════════════════════
 
+    // Akar versi (tingkat 'tahun') hanya ditulis Function simpanVersiMak/aturVersiMak. Tulisan klien =
+    // perubahan manual di MAK Setup, jadi selalu ditandai `diubahManual`.
     function kunciMak() {
-      return ['tahunAnggaran', 'tingkat', 'kode', 'nama', 'indukId', 'pagu', 'aktif', 'urutan'].concat(kunciAudit());
+      return ['tahunAnggaran', 'versiId', 'tingkat', 'kode', 'nama', 'indukId', 'pagu', 'diubahManual', 'aktif', 'urutan']
+        .concat(kunciAudit());
     }
-    // realisasiAwal (opsional, tanpa field = 0) = anggaran Item yang terpakai di luar aplikasi;
-    // boleh melebihi pagu (Sisa Awal minus, mis. realisasi detail POK melampaui pagu Item)
-    function kunciMakBoleh() { return kunciMak().concat(['realisasiAwal']); }
+    // Angka SAKTI per Item (opsional, tanpa field = 0); realisasi SAKTI bisa minus (pengembalian)
+    function kunciMakBoleh() { return kunciMak().concat(['lockPagu', 'realisasiLalu', 'realisasiIni']); }
+    function angkaSakti(n, item) { return bulat(n, -1000000000000, 1000000000000) && (item || n == 0); }
     function makSah(d) {
-      let awal = d.get('realisasiAwal', 0);
+      let item = d.tingkat == 'item';
       return tahun(d.tahunAnggaran)
-        && d.tingkat in ['tahun', 'program', 'kegiatan', 'kro', 'output', 'komponen', 'subkomponen', 'akun', 'item']
+        && d.tingkat in ['program', 'kegiatan', 'kro', 'output', 'komponen', 'subkomponen', 'akun', 'item']
         && teks(d.kode, 40)
         && teksIsi(d.nama, 300)
-        && ((d.tingkat == 'tahun' && d.indukId == null) || (d.tingkat != 'tahun' && idSah(d.indukId)))
-        && rupiah(d.pagu) && (d.tingkat == 'item' || d.pagu == 0)
-        && rupiah(awal) && (d.tingkat == 'item' || awal == 0)
+        && idSah(d.versiId) && idSah(d.indukId)
+        && d.diubahManual == true
+        && rupiah(d.pagu) && (item || d.pagu == 0)
+        && angkaSakti(d.get('realisasiLalu', 0), item) && angkaSakti(d.get('realisasiIni', 0), item)
         && d.aktif is bool
         && bulat(d.urutan, 0, 99999);
     }
@@ -757,10 +761,11 @@ service cloud.firestore {
       allow get: if masuk();
       allow list: if masuk() && batasDaftar(5000);
       allow create: if keuangan()
-        && hanya(kunciMakBoleh()) && wajib(kunciMak()) && makSah(baru()) && tahunTerbuka(baru()) && auditBuat();
+        && hanya(kunciMakBoleh()) && wajib(kunciMak()) && makSah(baru())
+        && baru().get('lockPagu', 0) == 0 && tahunTerbuka(baru()) && auditBuat();
       allow update: if keuangan()
         && hanya(kunciMakBoleh())
-        && !berubah().hasAny(['tahunAnggaran', 'tingkat', 'indukId'])
+        && !berubah().hasAny(['tahunAnggaran', 'versiId', 'tingkat', 'indukId', 'lockPagu'])
         && makSah(baru()) && tahunTerbuka(lama()) && auditUbah();
       allow delete: if false; // lewat Function hapusNodeMak (node tanpa realisasi)
     }

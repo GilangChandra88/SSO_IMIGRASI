@@ -7,8 +7,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePegawaiRingkas } from '@/context/usePegawaiRingkas';
-import { useMakTahun } from '../../../useMakTahun';
 import { useFormBerkas } from '../../hooks/useFormBerkas';
+import { useMakForm } from '../../hooks/useMakForm';
 import { useDokumenLpj } from '../../hooks/useDokumenLpj';
 import { lpjIdLabel, terkunci } from '../../utils/lpjLogic';
 import { InfoSimpan, PeringatanSimpan } from '../../components/StatusSimpan';
@@ -76,7 +76,6 @@ export default function PerjadinFormPage({ pack, isi, user }) {
   const [, setSearchParams] = useSearchParams();
   const showToast = useToast();
   const { pegawai, memuat: loadingPeg } = usePegawaiRingkas();
-  const mak = useMakTahun(pack.tahunAnggaran);
   const topRef = useRef(null);
   // Form selalu dibuka dari atas (Detail sebelumnya bisa tergulir jauh), sebelum kartu mekar
   useLayoutEffect(() => gulirKeAtas(topRef.current), []);
@@ -85,6 +84,12 @@ export default function PerjadinFormPage({ pack, isi, user }) {
 
   const form = useFormBerkas(pack, user, { showToast, isiAwal });
   const { pf, pfRef, otomatis, lastSaved, packView } = form;
+  const mak = useMakForm(pack, {
+    mak: pf.spd.mak,
+    transaksi: pf.lpj.transaksi,
+    tanggal: pf.tte?.tanggalSurat || pack.tte?.tanggalSurat || pf.sp.tanggal,
+    dokumen: 'Surat Perintah',
+  });
 
   const [errors, setErrors] = useState({});
   const [confirm, setConfirm] = useState(null);

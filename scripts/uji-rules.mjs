@@ -1065,97 +1065,88 @@ await cek(
 );
 
 // ── MAK ───────────────────────────────────────────────────────────────────
-const nodeTahun = {
+// Akar versi (tingkat 'tahun') hanya ditulis Function; tulisan klien selalu bertanda diubahManual
+const nodeMak = {
   tahunAnggaran: TAHUN,
-  tingkat: 'tahun',
-  kode: '',
-  nama: String(TAHUN),
-  indukId: null,
+  versiId: 'V1',
+  tingkat: 'program',
+  kode: 'BF',
+  nama: 'Program Contoh',
+  indukId: 'V1',
   pagu: 0,
+  diubahManual: true,
   aktif: true,
   urutan: 0,
   ...audit('uKEU'),
 };
-await cek('Keuangan membuat node MAK', true, buat(U.keu, 'mak_node/M1', nodeTahun, AUDIT));
+const itemMak = { ...nodeMak, tingkat: 'item', kode: '000001', indukId: 'M1', pagu: 1500000 };
+const buatMak = (judul, harap, id, data, u = U.keu) =>
+  cek(judul, harap, buat(u, `mak_node/${id}`, data, AUDIT));
+await buatMak('Keuangan membuat node MAK', true, 'M1', nodeMak);
+await buatMak('pegawai membuat node MAK', false, 'M2', { ...nodeMak, ...audit('uPG') }, U.pg);
+await buatMak('Keuangan membuat akar versi MAK langsung', false, 'V2', {
+  ...nodeMak,
+  tingkat: 'tahun',
+  kode: '',
+  nama: 'Versi 2',
+  indukId: null,
+  versiId: 'V2',
+});
+const tanpaVersi = { ...nodeMak };
+delete tanpaVersi.versiId;
+await buatMak('node MAK tanpa versiId', false, 'M10', tanpaVersi);
+await buatMak('node MAK dari klien tanpa tanda diubah manual', false, 'M11', {
+  ...nodeMak,
+  diubahManual: false,
+});
+await buatMak('pagu di tingkat selain Item', false, 'M3', {
+  ...nodeMak,
+  tingkat: 'akun',
+  indukId: 'M1',
+  pagu: 5000,
+});
+await buatMak('pagu berupa teks', false, 'M4', { ...itemMak, pagu: '1.500.000' });
+await buatMak('Item dengan pagu angka bulat', true, 'M5', itemMak);
+await buatMak('Item dengan realisasi SAKTI melebihi pagu (sisa minus)', true, 'M6', {
+  ...itemMak,
+  realisasiLalu: 1500000,
+  realisasiIni: 634,
+});
+await buatMak('realisasi periode ini minus (pengembalian)', true, 'M7', {
+  ...itemMak,
+  realisasiLalu: 500000,
+  realisasiIni: -20000,
+});
+await buatMak('realisasi berupa pecahan', false, 'M9', { ...itemMak, realisasiLalu: 10.5 });
+await buatMak('realisasi di tingkat selain Item', false, 'M8', {
+  ...nodeMak,
+  tingkat: 'akun',
+  indukId: 'M1',
+  realisasiLalu: 1000,
+});
+await buatMak('field realisasiAwal (bentuk lama)', false, 'M12', { ...itemMak, realisasiAwal: 1 });
+await buatMak('Lock Pagu diisi manual', false, 'M13', { ...itemMak, lockPagu: 1000 });
 await cek(
-  'pegawai membuat node MAK',
-  false,
-  buat(U.pg, 'mak_node/M2', { ...nodeTahun, ...audit('uPG') }, AUDIT),
-);
-await cek(
-  'pagu di tingkat selain Item',
-  false,
-  buat(U.keu, 'mak_node/M3', { ...nodeTahun, tingkat: 'akun', indukId: 'M1', pagu: 5000 }, AUDIT),
-);
-await cek(
-  'pagu berupa teks',
-  false,
-  buat(
-    U.keu,
-    'mak_node/M4',
-    { ...nodeTahun, tingkat: 'item', indukId: 'M1', pagu: '1.500.000' },
-    AUDIT,
-  ),
-);
-await cek(
-  'Item dengan pagu angka bulat',
+  'Keuangan mengisi realisasi Item yang sudah ada',
   true,
-  buat(
-    U.keu,
-    'mak_node/M5',
-    { ...nodeTahun, tingkat: 'item', indukId: 'M1', pagu: 1500000 },
-    AUDIT,
-  ),
+  ubah(U.keu, 'mak_node/M5', { realisasiLalu: 1000000, diubahManual: true, diubahOleh: 'uKEU' }, [
+    'diubahPada',
+  ]),
 );
 await cek(
-  'Item dengan realisasi awal (terpakai di luar aplikasi) tidak melebihi pagu',
-  true,
-  buat(
-    U.keu,
-    'mak_node/M6',
-    { ...nodeTahun, tingkat: 'item', indukId: 'M1', pagu: 1500000, realisasiAwal: 500000 },
-    AUDIT,
-  ),
-);
-await cek(
-  'realisasi awal melebihi pagu (Sisa Awal minus)',
-  true,
-  buat(
-    U.keu,
-    'mak_node/M7',
-    { ...nodeTahun, tingkat: 'item', indukId: 'M1', pagu: 1500000, realisasiAwal: 1500634 },
-    AUDIT,
-  ),
-);
-await cek(
-  'realisasi awal negatif',
-  false,
-  buat(
-    U.keu,
-    'mak_node/M9',
-    { ...nodeTahun, tingkat: 'item', indukId: 'M1', pagu: 1500000, realisasiAwal: -1 },
-    AUDIT,
-  ),
-);
-await cek(
-  'realisasi awal di tingkat selain Item',
-  false,
-  buat(
-    U.keu,
-    'mak_node/M8',
-    { ...nodeTahun, tingkat: 'akun', indukId: 'M1', realisasiAwal: 1000 },
-    AUDIT,
-  ),
-);
-await cek(
-  'Keuangan mengisi realisasi awal Item yang sudah ada',
-  true,
-  ubah(U.keu, 'mak_node/M5', { realisasiAwal: 1000000, diubahOleh: 'uKEU' }, ['diubahPada']),
-);
-await cek(
-  'pagu diturunkan di bawah realisasi awal (Sisa Awal jadi minus)',
+  'pagu diturunkan di bawah realisasi (sisa jadi minus)',
   true,
   ubah(U.keu, 'mak_node/M5', { pagu: 900000, diubahOleh: 'uKEU' }, ['diubahPada']),
+);
+await cek(
+  'Item dipindahkan ke versi MAK lain',
+  false,
+  ubah(U.keu, 'mak_node/M5', { versiId: 'V2', diubahOleh: 'uKEU' }, ['diubahPada']),
+);
+await cek(
+  'tanda diubah manual dilepas dari klien',
+  false,
+  ubah(U.keu, 'mak_node/M5', { diubahManual: false, diubahOleh: 'uKEU' }, ['diubahPada']),
 );
 await cek('menulis realisasi dari klien', false, buat(U.keu, 'mak_realisasi/R1', { jumlah: 1 }));
 await cek('pegawai membaca realisasi', false, daftar(U.pg, 'mak_realisasi', { limit: 10 }));

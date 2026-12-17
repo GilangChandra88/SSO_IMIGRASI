@@ -1,7 +1,8 @@
 /**
- * Akses Firestore & Cloud Functions MAK (docs/skema-database.md §5.3). Pohon `mak_node` dan DIPA
- * ditulis Keuangan (rules memeriksa bentuk data dan tahun yang masih terbuka). Hapus node,
- * Batal/Pulihkan realisasi, dan rekap realisasi hanya lewat Function.
+ * Akses Firestore & Cloud Functions MAK (docs/skema-database.md §5.3). Perubahan manual isi versi
+ * (`mak_node`) dan DIPA ditulis Keuangan (rules memeriksa bentuk data dan tahun yang masih terbuka).
+ * Versi MAK (buat, timpa, nama & tanggal berlaku), hapus node, Batal/Pulihkan realisasi, dan rekap
+ * realisasi hanya lewat Function.
  */
 
 import {
@@ -35,19 +36,23 @@ const jejakBuat = (uid) => ({
 });
 const jejakUbah = (uid) => ({ diubahPada: serverTimestamp(), diubahOleh: uid });
 
-/**
- * Dokumen node baru dengan semua field yang diwajibkan rules. `realisasiAwal` (terpakai di luar
- * aplikasi, hanya Item) opsional dan hanya ditulis bila ada.
- */
-function dataNodeBaru({ tahunAnggaran, tingkat, kode, nama, indukId, pagu, realisasiAwal }, uid) {
+/** Dokumen node baru dengan semua field yang diwajibkan rules (tulisan klien = `diubahManual`). */
+function dataNodeBaru(
+  { tahunAnggaran, versiId, tingkat, kode, nama, indukId, pagu, realisasiLalu, realisasiIni },
+  uid,
+) {
   return {
     tahunAnggaran,
+    versiId,
     tingkat,
     kode: String(kode || '').trim(),
     nama: String(nama || '').trim(),
-    indukId: tingkat === 'tahun' ? null : indukId,
+    indukId,
     pagu: tingkat === 'item' ? keRupiah(pagu) : 0,
-    ...(tingkat === 'item' && realisasiAwal > 0 ? { realisasiAwal: keRupiah(realisasiAwal) } : {}),
+    ...(tingkat === 'item'
+      ? { realisasiLalu: realisasiLalu || 0, realisasiIni: realisasiIni || 0 }
+      : {}),
+    diubahManual: true,
     aktif: true,
     urutan: 0,
     ...jejakBuat(uid),
@@ -56,16 +61,18 @@ function dataNodeBaru({ tahunAnggaran, tingkat, kode, nama, indukId, pagu, reali
 
 export const tambahNode = (data, uid) => setDoc(doc(kolNode()), dataNodeBaru(data, uid));
 
-/**
- * Ubah kode/nama (+ pagu & `realisasiAwal` untuk Item, + status aktif). Tingkat, induk, dan tahun
- * tetap. Sisa Awal disimpan sebagai `realisasiAwal` = pagu − sisa awal.
- */
-export const ubahNode = (id, { tingkat, kode, nama, pagu, realisasiAwal, aktif }, uid) =>
+/** Ubah kode/nama (+ pagu & realisasi untuk Item, + status aktif). Versi, tingkat, dan induk tetap. */
+export const ubahNode = (
+  id,
+  { tingkat, kode, nama, pagu, realisasiLalu, realisasiIni, aktif },
+  uid,
+) =>
   updateDoc(doc(kolNode(), id), {
     kode: String(kode || '').trim(),
     nama: String(nama || '').trim(),
-    ...(tingkat === 'item' ? { pagu: keRupiah(pagu), realisasiAwal: keRupiah(realisasiAwal) } : {}),
+    ...(tingkat === 'item' ? { pagu: keRupiah(pagu), realisasiLalu, realisasiIni } : {}),
     ...(typeof aktif === 'boolean' ? { aktif } : {}),
+    diubahManual: true,
     ...jejakUbah(uid),
   });
 
@@ -79,13 +86,7 @@ async function tulisBertahap(ops) {
   }
 }
 
-/** Apakah tahun anggaran sudah punya pohon MAK (membaca 1 dokumen). */
-export async function tahunSudahAda(tahun) {
-  const snap = await getDocs(query(kolNode(), where('tahunAnggaran', '==', tahun), limit(1)));
-  return !snap.empty;
-}
-
-/** Simpan hasil rencanaImportCsv: node baru + perubahan pagu/realisasiAwal Item lama. */
+/** Simpan hasil rencanaImportCsv: node baru + perubahan pagu/realisasi Item lama. */
 export function simpanImport({ baru, ubah }, uid) {
   return tulisBertahap([
     ...baru.map(
@@ -96,54 +97,46 @@ export function simpanImport({ baru, ubah }, uid) {
     ...ubah.map(
       ([id, perubahan]) =>
         (b) =>
-          b.update(doc(kolNode(), id), { ...perubahan, ...jejakUbah(uid) }),
+          b.update(doc(kolNode(), id), { ...perubahan, diubahManual: true, ...jejakUbah(uid) }),
     ),
   ]);
 }
 
 /**
- * Salin pohon AKTIF satu tahun ke tahun anggaran baru (node baru, pagu ikut; Sisa Awal tidak, karena
- * tahun baru mulai dari pagu penuh). Cabang di bawah node nonaktif tidak ikut. Tahun tujuan harus
- * masih kosong.
- * @returns {Promise<number>} jumlah node yang dibuat
+ * Isi versi (node aktif, urut induk → anak) untuk `simpanVersiMak`, mis. Copy Versi. Cabang di bawah
+ * node nonaktif tidak ikut. `denganRealisasi` = false → realisasi mulai dari 0 (tahun baru).
  */
-export async function salinTahun(nodes, keTahun, uid) {
-  if (await tahunSudahAda(keTahun)) {
-    throw Object.assign(new Error('tahun sudah ada'), {
-      pesan: `Tahun ${keTahun} sudah punya struktur MAK.`,
-    });
-  }
+export function isiVersi(nodes, versiId, { denganRealisasi }) {
   const anak = new Map();
   nodes
-    .filter((n) => n.aktif !== false)
+    .filter((n) => n.aktif !== false && n.tingkat !== 'tahun')
     .forEach((n) => {
-      const k = n.indukId ?? null;
-      if (!anak.has(k)) anak.set(k, []);
-      anak.get(k).push(n);
+      if (!anak.has(n.indukId)) anak.set(n.indukId, []);
+      anak.get(n.indukId).push(n);
     });
-  const ops = [];
-  const antre = (anak.get(null) || [])
-    .filter((n) => n.tingkat === 'tahun')
-    .map((n) => ({ n, indukBaru: null }));
+  const hasil = [];
+  const antre = [[versiId, -1]];
   while (antre.length) {
-    const { n, indukBaru } = antre.shift();
-    const id = idNodeBaru();
-    const data = dataNodeBaru(
-      {
-        tahunAnggaran: keTahun,
+    const [id, induk] = antre.shift();
+    (anak.get(id) || []).forEach((n) => {
+      antre.push([n.id, hasil.length]);
+      hasil.push({
         tingkat: n.tingkat,
-        kode: n.kode,
-        nama: n.tingkat === 'tahun' ? String(keTahun) : n.nama,
-        indukId: indukBaru,
-        pagu: n.pagu,
-      },
-      uid,
-    );
-    ops.push((b) => b.set(doc(kolNode(), id), data));
-    (anak.get(n.id) || []).forEach((c) => antre.push({ n: c, indukBaru: id }));
+        kode: n.kode || '',
+        nama: n.nama,
+        induk,
+        ...(n.tingkat === 'item'
+          ? {
+              pagu: n.pagu || 0,
+              lockPagu: denganRealisasi ? n.lockPagu || 0 : 0,
+              realisasiLalu: denganRealisasi ? n.realisasiLalu || 0 : 0,
+              realisasiIni: denganRealisasi ? n.realisasiIni || 0 : 0,
+            }
+          : {}),
+      });
+    });
   }
-  await tulisBertahap(ops);
-  return ops.length;
+  return hasil;
 }
 
 /** Simpan DIPA tahun anggaran (dokumen `mak_dipa/{tahun}`). */
@@ -198,7 +191,17 @@ export async function ambilHalaman(kueri) {
 const panggil = (nama, data) => httpsCallable(functions, nama)(data).then((hasil) => hasil.data);
 
 /**
- * Hapus node + turunannya; bila sudah dipakai realisasi, node dinonaktifkan oleh server.
+ * Simpan versi MAK: `{ mode: 'baru', tahunAnggaran, nama, berlakuMulai, sumber, nodes }` atau
+ * `{ mode: 'timpa', tahunAnggaran, versiId, sumber, nodes }`.
+ * @returns {Promise<{ versiId: string, dibuat?: number, baru?: number, ubah?: number, nonaktif?: number }>}
+ */
+export const simpanVersiMak = (data) => panggil('simpanVersiMak', data);
+/** Ganti nama & tanggal berlaku versi ('' = nonaktif). */
+export const aturVersiMak = (versiId, nama, berlakuMulai) =>
+  panggil('aturVersiMak', { versiId, nama, berlakuMulai });
+
+/**
+ * Hapus node + turunannya (atau satu versi nonaktif); bila sudah dipakai realisasi, node dinonaktifkan oleh server.
  * @returns {Promise<{ dihapus?: number, dinonaktifkan?: number }>}
  */
 export const hapusNodeMak = (nodeId) => panggil('hapusNodeMak', { nodeId });

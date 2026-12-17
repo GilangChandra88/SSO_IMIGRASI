@@ -3,8 +3,9 @@ import { FaDownload, FaExclamationTriangle, FaTimes } from 'react-icons/fa';
 import Modal from '@/components/Modal';
 import { ADMIN, T } from '@/utils/uiTokens';
 
-/** Jendela "Import Data MAK (CSV)" (MakImportModal purwarupa). */
+/** Jendela "Import Data MAK (CSV)" (MakImportModal purwarupa) ke versi yang sedang dibuka. */
 export default function MakImportModal({
+  namaVersi,
   fileInputRef,
   onClose,
   onDownloadTemplate,
@@ -39,17 +40,18 @@ export default function MakImportModal({
           </button>
         </div>
         <p className={`text-[12.5px] mt-1 mb-3.5 leading-[1.5] ${T.inkMuted}`}>
-          Impor struktur MAK sekaligus dari file CSV. Sistem akan otomatis membuat hierarki dari{' '}
-          <strong>Tahun</strong> hingga <strong>Item</strong> beserta <strong>Pagu</strong>.
+          Tambah atau perbarui data MAK di <strong>{namaVersi}</strong> dari file CSV, dari{' '}
+          <strong>Program</strong> hingga <strong>Item</strong>. Untuk laporan dari SAKTI, pakai
+          tombol <strong>Unggah Excel SAKTI</strong>.
         </p>
         <div className={ADMIN.warnBanner}>
           <FaExclamationTriangle size={12} className="shrink-0 mt-0.5" />
           <span>
             Gunakan template CSV yang disediakan. Format kode &amp; nama:{' '}
             <strong>KODE - NAMA</strong>. Kolom Tahun harus sama dengan tahun anggaran yang dipilih,
-            dan Pagu (rupiah bulat) hanya diisi di level Item. Kolom <strong>Sisa Awal</strong>{' '}
-            (opsional, level Item) = sisa anggaran sebelum ada realisasi yang tercatat di aplikasi,
-            boleh minus (mis. -634 atau (634)); kosongkan bila tidak ingin mengubahnya.
+            dan Pagu (rupiah bulat) hanya diisi di level Item. Kolom <strong>Realisasi</strong>{' '}
+            (opsional, level Item) = realisasi s.d. periode terakhir, boleh minus (mis. -634 atau
+            (634)); kosongkan bila tidak ingin mengubahnya.
             <button
               type="button"
               onClick={onDownloadTemplate}

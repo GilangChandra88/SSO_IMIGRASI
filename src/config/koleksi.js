@@ -31,7 +31,7 @@ export const KOLEKSI = Object.freeze({
   lpjDrpp: 'lpj_drpp',
 
   // MAK & anggaran
-  makNode: 'mak_node',
+  makNode: 'mak_node', // pohon MAK per versi; akar versi = tingkat 'tahun'
   makRealisasi: 'mak_realisasi',
   makRekap: 'mak_rekap',
   makDipa: 'mak_dipa',

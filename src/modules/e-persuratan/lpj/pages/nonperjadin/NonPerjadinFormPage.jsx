@@ -7,8 +7,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePegawaiRingkas } from '@/context/usePegawaiRingkas';
-import { useMakTahun } from '../../../useMakTahun';
 import { useFormBerkas } from '../../hooks/useFormBerkas';
+import { useMakForm } from '../../hooks/useMakForm';
 import { InfoSimpan, PeringatanSimpan } from '../../components/StatusSimpan';
 import { useDokumenLpj } from '../../hooks/useDokumenLpj';
 import { terkunci } from '../../utils/lpjLogic';
@@ -43,7 +43,6 @@ export default function NonPerjadinFormPage({ pack, isi, user }) {
   const [, setSearchParams] = useSearchParams();
   const showToast = useToast();
   const { pegawai, memuat: loadingPeg } = usePegawaiRingkas();
-  const mak = useMakTahun(pack.tahunAnggaran);
   const topRef = useRef(null);
   // Form selalu dibuka dari atas (Detail sebelumnya bisa tergulir jauh), sebelum kartu mekar
   useLayoutEffect(() => gulirKeAtas(topRef.current), []);
@@ -52,6 +51,12 @@ export default function NonPerjadinFormPage({ pack, isi, user }) {
 
   const form = useFormBerkas(pack, user, { showToast });
   const { pf, pfRef, otomatis, lastSaved, packView } = form;
+  const mak = useMakForm(pack, {
+    mak: pf.spby.mak,
+    transaksi: pf.spby.transaksi,
+    tanggal: pf.spby.tanggal,
+    dokumen: 'SPBy',
+  });
 
   const [errors, setErrors] = useState({});
   const [confirm, setConfirm] = useState(null);

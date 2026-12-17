@@ -35,6 +35,7 @@ Object.assign(
   require('./src/lpj'),
   require('./src/drpp'),
   require('./src/mak'),
+  require('./src/makVersi'),
   require('./src/surat'),
   require('./src/inventory'),
   require('./src/koperasiPembukuan'),

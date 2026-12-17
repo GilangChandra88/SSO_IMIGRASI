@@ -9,30 +9,29 @@ import {
 } from '../../makPohon';
 import { ANIM } from '@/utils/animasi';
 import { FONT, FORM, STATUS, T } from '@/utils/uiTokens';
+import CatatanVersiMak from './CatatanVersiMak';
 
 /**
- * Dropdown MAK bertingkat (Tahun → … → Akun) dari pohon `mak_node` satu tahun anggaran. Tiap
- * tingkat terkunci sampai tingkat sebelumnya dipilih; dengan `bertahap`, tingkat yang belum bisa
+ * Dropdown MAK bertingkat (Program → … → Akun) dari versi MAK yang berlaku (`data` = hasil
+ * useMakForm; versinya otomatis menurut tanggal surat, bukan dipilih di sini). Tiap tingkat terkunci sampai tingkat sebelumnya dipilih; dengan `bertahap`, tingkat yang belum bisa
  * dipilih disembunyikan (baru muncul setelah tingkat sebelumnya diisi). Node nonaktif tidak tampil.
  * Nilai (`Mak`, skema §3): { kode, akunNodeId, tahunNodeId, pilihan: { <tingkat>: nodeId } }.
  */
-export default function MakDropdowns({ nodes, byId, loading, mak, onChange, bertahap = false }) {
-  const pilihan = mak?.pilihan || {};
+export default function MakDropdowns({ data, onChange, bertahap = false }) {
+  const { nodes, byId, memuat, versi, mak } = data;
+  // Pilihan yang belum sampai Akun bisa berasal dari versi sebelumnya: yang tidak dikenal dilewati
+  const pilihan = Object.fromEntries(
+    Object.entries(mak?.pilihan || {}).filter(([, nodeId]) => byId[nodeId]),
+  );
 
-  if (loading) {
+  if (memuat) {
     return (
       <p className={`flex items-center gap-2 text-[13px] ${T.inkMuted}`}>
         <FaCircleNotch size={13} className="animate-spin" /> Memuat data MAK…
       </p>
     );
   }
-  if (nodes.length === 0) {
-    return (
-      <p className={`text-[13px] ${STATUS.warnInk}`}>
-        Data MAK tahun anggaran ini belum diisi. Minta Keuangan mengisinya di menu MAK Setup.
-      </p>
-    );
-  }
+  if (!versi) return <CatatanVersiMak data={data} />;
 
   function handleChange(levelIndex, nodeId) {
     const node = byId[nodeId];
@@ -50,15 +49,16 @@ export default function MakDropdowns({ nodes, byId, loading, mak, onChange, bert
 
   return (
     <div>
+      <CatatanVersiMak data={data} />
       {TINGKAT_PILIHAN.map((tingkat, i) => {
-        const indukId = i === 0 ? null : pilihan[TINGKAT_PILIHAN[i - 1]];
+        const indukId = i === 0 ? versi.id : pilihan[TINGKAT_PILIHAN[i - 1]];
         // Tingkat setelah Akun tidak perlu dipilih lagi
         const sesudahAkun = TINGKAT_PILIHAN.slice(0, i).some(
           (t) => byId[pilihan[t]]?.tingkat === 'akun',
         );
-        const disabled = sesudahAkun || (i > 0 && !indukId);
+        const disabled = sesudahAkun || !indukId;
         if (bertahap && disabled) return null;
-        const opts = disabled ? [] : pilihanTingkat(nodes, i, indukId);
+        const opts = disabled ? [] : pilihanTingkat(nodes, indukId);
         return (
           // bertahap: tingkat yang baru terbuka muncul halus di bawah tingkat sebelumnya
           <div key={tingkat} className={`mb-2.5 ${bertahap ? ANIM.muncul : ''}`}>

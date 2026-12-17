@@ -23,6 +23,7 @@ import {
   uraianOf,
 } from './lpjLogic';
 import { tingkatUnit } from '@/utils/unitKerja';
+import { sisaItem } from '../../makPohon';
 
 export const TAHAP = [
   { key: 'draft', label: 'Draft', kosong: 'Belum ada berkas yang belum memiliki ID LPJ.' },
@@ -258,20 +259,17 @@ export const wajibBelum = (docs, verif) =>
 // ─── Nominal (Detail Transaksi & Lembar Verifikasi) ──────────────────────────
 
 /**
- * POK Terakhir (sisa pagu Item sebelum tagihan ini). Konteks `mak`:
- *   - sebelum verifikasi selesai: { byId (node MAK), rekap (mak_rekap tahun itu),
- *     milikSendiri: { [itemNodeId]: realisasi berkas ini } } → pagu − terpakai di luar aplikasi
- *     (`realisasiAwal`) − (total − milikSendiri);
+ * POK Terakhir = sisa Item menurut SAKTI (pagu − lock − realisasi s.d. periode) di versi MAK yang
+ * sedang berlaku; LPJ di aplikasi ini tidak menguranginya. Konteks `mak` (useMakBerkas):
+ *   - sebelum verifikasi selesai: { byId (node versi milik berkas), setara(itemNodeId) → Item
+ *     berkode sama di versi yang berlaku };
  *   - sesudahnya: { pok } (= pokBeku, dibekukan saat verifikasi).
- * null bila Item tidak ditemukan.
+ * null bila Item tidak ada di versi yang berlaku.
  */
 export function pokItem(mak, nodeId) {
   if (mak?.pok) return mak.pok[nodeId] ?? null;
-  const node = mak?.byId?.[nodeId];
-  if (!node) return null;
-  const total = Number(mak.rekap?.item?.[nodeId]?.total) || 0;
-  const terpakaiLuar = Number(node.realisasiAwal) || 0;
-  return (Number(node.pagu) || 0) - terpakaiLuar - (total - (mak.milikSendiri?.[nodeId] || 0));
+  const node = mak?.setara?.(nodeId);
+  return node ? sisaItem(node) : null;
 }
 
 /** Kode & nama Item dari node MAK (cadangan: salinan di baris transaksi). */
@@ -281,17 +279,6 @@ function infoItem(mak, nodeId, cadangan) {
     kode: node?.kode || cadangan.kode || '',
     label: node?.nama || cadangan.label || '',
   };
-}
-
-/** Realisasi berkas ini per Item (jumlah transaksi asli = yang dicatat saat SPBy selesai). */
-export function realisasiPerItem(berkas) {
-  const hasil = {};
-  transaksiOf(berkas).forEach((t) => {
-    if (t.itemNodeId && Number.isInteger(t.jumlah)) {
-      hasil[t.itemNodeId] = (hasil[t.itemNodeId] || 0) + t.jumlah;
-    }
-  });
-  return hasil;
 }
 
 /**

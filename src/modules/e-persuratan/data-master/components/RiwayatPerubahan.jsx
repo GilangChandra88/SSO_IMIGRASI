@@ -42,6 +42,14 @@ const rupiah = (n) => `${n < 0 ? '−' : ''}Rp ${formatRupiah(Math.abs(n))}`;
 const tampil = (r, v) => (r.uang ? rupiah(v) : v || '(kosong)');
 
 function IsiPerubahan({ c }) {
+  if (c.jenis === 'unggah') {
+    const { baru = 0, ubah = 0, nonaktif = 0 } = c.rincian || {};
+    return (
+      <span className={`font-semibold ${STATUS.infoInk}`}>
+        Ditimpa unggahan SAKTI: {baru} data baru, {ubah} berubah, {nonaktif} dinonaktifkan
+      </span>
+    );
+  }
   if (c.jenis !== 'ubah') {
     const anak = c.jumlahNode - 1;
     return (
@@ -55,7 +63,7 @@ function IsiPerubahan({ c }) {
     <div className="flex flex-col gap-1">
       {rincianPerubahan(c).map((r) => (
         <div key={r.label} className="flex flex-wrap items-baseline gap-x-2">
-          <span className={`w-[68px] shrink-0 text-[11.5px] ${T.inkMuted}`}>{r.label}</span>
+          <span className={`w-[132px] shrink-0 text-[11.5px] ${T.inkMuted}`}>{r.label}</span>
           <span className={r.uang ? `${FONT.mono} text-[12px]` : ''}>
             <span className={T.inkMuted}>{tampil(r, r.lama)}</span>
             {' → '}
