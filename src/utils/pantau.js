@@ -12,12 +12,17 @@ const PESAN_BAWAAN = 'Tidak punya akses atau gagal memuat data.';
 /**
  * @param {import('firebase/firestore').Query | import('firebase/firestore').DocumentReference} sumber
  * @param {(snap) => void} onData
- * @param {{ onGalat?: (err) => void, pesan?: string, diam?: boolean }} [opsi]
+ * @param {{ onGalat?: (err) => void, pesan?: string, diam?: boolean, denganMeta?: boolean }} [opsi]
+ *   denganMeta: true = onData juga dipanggil saat hanya metadata (cache → server) yang berubah
  *   diam: true untuk data pelengkap yang tidak perlu toast (galat tetap diteruskan ke onGalat)
  * @returns {() => void} fungsi berhenti mendengarkan
  */
-export function pantau(sumber, onData, { onGalat, pesan = PESAN_BAWAAN, diam = false } = {}) {
-  return onSnapshot(sumber, onData, (err) => {
+export function pantau(
+  sumber,
+  onData,
+  { onGalat, pesan = PESAN_BAWAAN, diam = false, denganMeta = false } = {},
+) {
+  return onSnapshot(sumber, { includeMetadataChanges: denganMeta }, onData, (err) => {
     laporGalat(err, { jenis: 'baca' });
     if (!diam) {
       showToast(

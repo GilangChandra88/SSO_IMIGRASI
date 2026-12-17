@@ -17,7 +17,6 @@ import {
   startAfter,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '@/config/firebase';
@@ -26,7 +25,6 @@ import { LIMIT_KUERI } from '@/utils/batas';
 import { keRupiah } from '@/utils/nilai';
 
 const kolNode = () => collection(db, KOLEKSI.makNode);
-export const idNodeBaru = () => doc(kolNode()).id;
 
 const jejakBuat = (uid) => ({
   dibuatPada: serverTimestamp(),
@@ -75,32 +73,6 @@ export const ubahNode = (
     diubahManual: true,
     ...jejakUbah(uid),
   });
-
-const BATAS_BATCH = 450;
-
-async function tulisBertahap(ops) {
-  for (let i = 0; i < ops.length; i += BATAS_BATCH) {
-    const batch = writeBatch(db);
-    ops.slice(i, i + BATAS_BATCH).forEach((op) => op(batch));
-    await batch.commit();
-  }
-}
-
-/** Simpan hasil rencanaImportCsv: node baru + perubahan pagu/realisasi Item lama. */
-export function simpanImport({ baru, ubah }, uid) {
-  return tulisBertahap([
-    ...baru.map(
-      ({ id, ...n }) =>
-        (b) =>
-          b.set(doc(kolNode(), id), dataNodeBaru(n, uid)),
-    ),
-    ...ubah.map(
-      ([id, perubahan]) =>
-        (b) =>
-          b.update(doc(kolNode(), id), { ...perubahan, diubahManual: true, ...jejakUbah(uid) }),
-    ),
-  ]);
-}
 
 /**
  * Isi versi (node aktif, urut induk → anak) untuk `simpanVersiMak`, mis. Copy Versi. Cabang di bawah

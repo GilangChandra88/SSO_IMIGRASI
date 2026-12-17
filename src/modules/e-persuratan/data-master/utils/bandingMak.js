@@ -2,83 +2,105 @@
  * Bandingkan laporan SAKTI yang diunggah dengan isi satu versi MAK (rekapan perubahan sebelum
  * disimpan). Data dicocokkan lewat jalur kode baku, jadi 'A' lama = '0A' SAKTI.
  */
-import { bagianKunci, indeksKunci } from '../../makPohon.js';
+import { bagianKunci, indeksKunci, sisaItem } from '../../makPohon.js';
 
 const rapi = (s) =>
   String(s ?? '')
     .replace(/\s+/g, ' ')
     .trim();
-const realisasi = (n) => (n.realisasiLalu || 0) + (n.realisasiIni || 0);
+
+/** Angka satu Item (node versi maupun angka laporan) untuk dibandingkan. */
+const angkaItem = (n) => ({
+  pagu: n.pagu || 0,
+  lock: n.lockPagu || 0,
+  realisasi: (n.realisasiLalu || 0) + (n.realisasiIni || 0),
+  sisa: sisaItem(n),
+});
+const NOL = { pagu: 0, lock: 0, realisasi: 0, sisa: 0 };
+
+/** Jumlah angka Item di sekumpulan baris rekapan; `sisi` = 'lama' | 'baru'. */
+export const jumlahkan = (baris, sisi) =>
+  baris.reduce((t, { [sisi]: a }) => {
+    if (!a) return t;
+    return Object.fromEntries(Object.keys(NOL).map((k) => [k, t[k] + a[k]]));
+  }, NOL);
+
+/** Kelompok perubahan; satu baris rekapan bisa masuk beberapa kelompok sekaligus. */
+export const KELOMPOK = ['baru', 'hilang', 'pagu', 'nama', 'realisasi', 'turun', 'manual', 'sama'];
 
 /**
  * @param {{ simpul: object[] }} laporan  hasil uraiFaDetail
- * @param {object[]} nodes  node versi pembanding (termasuk akar & yang nonaktif)
- * @returns {{ baru, hilang, pagu, nama, realisasi, turun, manual: object[], sama: number,
- *   saran: 'timpa'|'baru' }}
- *   Baris: { id, tingkat, kode, jalur, nama, lama?, baru? }. `realisasi` = Item yang HANYA berubah
- *   realisasi s.d. periodenya (angka yang sekadar pindah dari Periode Ini ke Periode Lalu = sama); `turun` = Item yang realisasi s.d. periodenya berkurang; `manual` = data hasil edit
- *   manual yang nilainya akan diganti unggahan.
+ * @param {object[]} nodes  node versi pembanding (termasuk akar & yang nonaktif); [] = belum ada versi
+ * @returns {{ baris: object[], jumlah: Record<string, number>, saran: 'timpa'|'baru' }}
+ *   baris (urut kode, induk sebelum anaknya): { kunci, tingkat, kode, jalur, nama, namaLama, kelompok:
+ *   string[], lama, baru }. lama/baru = angka Item, atau null bila tidak ada di sisi itu/bukan Item.
+ *   Semua Item ikut (yang tidak berubah berkelompok `sama`); tingkat di atasnya hanya bila berubah,
+ *   jadi menjumlahkan `baris` = total seluruh versi. Realisasi yang sekadar pindah dari Periode Ini
+ *   ke Periode Lalu tidak dihitung berubah. `turun` = realisasi s.d. periode berkurang; `manual` =
+ *   hasil edit manual yang akan diganti unggahan.
  */
 export function bandingkan({ simpul }, nodes) {
-  const aktif = nodes.filter((n) => n.tingkat !== 'tahun' && n.aktif !== false);
   const { kunci, cari } = indeksKunci(nodes);
-  const hasil = { baru: [], hilang: [], pagu: [], nama: [], realisasi: [], turun: [], manual: [] };
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  // Data di bawah induk nonaktif ikut nonaktif (sama dengan jumlah di MAK Setup)
+  const aktif = (n) =>
+    !n || n.tingkat === 'tahun' || (n.aktif !== false && aktif(byId.get(n.indukId)));
+  const baris = [];
   const kunciBaru = [];
   const terpakai = new Set();
-  let sama = 0;
+  const catat = (k, n, isi) =>
+    baris.push({
+      kunci: k,
+      tingkat: n.tingkat,
+      kode: n.kode || '',
+      jalur: k.split('/').join('.'),
+      nama: rapi(n.nama),
+      namaLama: '',
+      lama: null,
+      baru: null,
+      ...isi,
+    });
 
-  simpul.forEach((n, i) => {
+  simpul.forEach((n) => {
     const k = (n.induk >= 0 ? `${kunciBaru[n.induk]}/` : '') + bagianKunci(n);
     kunciBaru.push(k);
-    const info = {
-      id: k,
-      tingkat: n.tingkat,
-      kode: n.kode,
-      jalur: k.split('/').join(' '),
-      nama: n.nama,
-    };
     const item = n.tingkat === 'item';
+    const baru = item ? angkaItem(n.angka) : null;
     const ada = cari(k);
-    if (!ada || ada.aktif === false) {
-      hasil.baru.push({ ...info, baru: item ? n.angka.pagu : undefined, urut: i });
-      if (ada) terpakai.add(ada.id);
+    if (ada) terpakai.add(ada.id);
+    if (!ada || !aktif(ada)) {
+      catat(k, n, { baru, kelompok: ['baru'] });
       return;
     }
-    terpakai.add(ada.id);
-    let beda = false;
-    if (rapi(ada.nama) !== n.nama) {
-      hasil.nama.push({ ...info, lama: rapi(ada.nama), baru: n.nama });
-      beda = true;
+    const lama = item ? angkaItem(ada) : null;
+    const gantiNama = rapi(ada.nama) !== rapi(n.nama);
+    const kelompok = [];
+    if (item && (lama.pagu !== baru.pagu || lama.lock !== baru.lock)) kelompok.push('pagu');
+    if (gantiNama) kelompok.push('nama');
+    if (item && lama.realisasi !== baru.realisasi) kelompok.push('realisasi');
+    if (item && baru.realisasi < lama.realisasi) kelompok.push('turun');
+    const geser = item && (ada.realisasiIni || 0) !== n.angka.realisasiIni;
+    if (ada.diubahManual && (kelompok.length || geser)) kelompok.push('manual');
+    if (!kelompok.length) {
+      if (!item) return;
+      kelompok.push('sama');
     }
-    if (item) {
-      const a = n.angka;
-      const [rLama, rBaru] = [realisasi(ada), a.realisasiLalu + a.realisasiIni];
-      const bedaPagu = (ada.pagu || 0) !== a.pagu || (ada.lockPagu || 0) !== a.lockPagu;
-      if (bedaPagu) hasil.pagu.push({ ...info, lama: ada.pagu || 0, baru: a.pagu });
-      if (rBaru < rLama) hasil.turun.push({ ...info, lama: rLama, baru: rBaru });
-      const bedaReal =
-        (ada.realisasiLalu || 0) !== a.realisasiLalu || (ada.realisasiIni || 0) !== a.realisasiIni;
-      if (rLama !== rBaru && !bedaPagu) hasil.realisasi.push({ ...info, lama: rLama, baru: rBaru });
-      if (!beda && !bedaPagu && rLama === rBaru) sama += 1;
-      beda = beda || bedaPagu || bedaReal;
-    }
-    if (ada.diubahManual && beda) hasil.manual.push(info);
+    catat(k, n, { lama, baru, kelompok, namaLama: gantiNama ? rapi(ada.nama) : '' });
   });
-  aktif.forEach((n) => {
-    if (terpakai.has(n.id)) return;
-    const k = kunci(n.id);
-    const info = {
-      id: k,
-      tingkat: n.tingkat,
-      kode: n.kode,
-      jalur: k.split('/').join(' '),
-      nama: n.nama,
-    };
-    hasil.hilang.push({ ...info, lama: n.tingkat === 'item' ? n.pagu || 0 : undefined });
-    if (n.diubahManual) hasil.manual.push(info);
+  nodes.forEach((n) => {
+    if (n.tingkat === 'tahun' || terpakai.has(n.id) || !aktif(n)) return;
+    catat(kunci(n.id), n, {
+      lama: n.tingkat === 'item' ? angkaItem(n) : null,
+      kelompok: n.diubahManual ? ['hilang', 'manual'] : ['hilang'],
+    });
   });
-  const strukturSama = !['baru', 'hilang', 'pagu', 'nama'].some((k) => hasil[k].length);
-  return { ...hasil, sama, saran: strukturSama ? 'timpa' : 'baru' };
+  // Urut kode supaya data yang hilang tampil di sebelah saudaranya, bukan di ujung daftar
+  baris.sort((a, b) => (a.kunci < b.kunci ? -1 : a.kunci > b.kunci ? 1 : 0));
+  const jumlah = Object.fromEntries(
+    KELOMPOK.map((k) => [k, baris.filter((b) => b.kelompok.includes(k)).length]),
+  );
+  const strukturSama = !jumlah.baru && !jumlah.hilang && !jumlah.pagu && !jumlah.nama;
+  return { baris, jumlah, saran: strukturSama ? 'timpa' : 'baru' };
 }
 
 /**

@@ -11,6 +11,7 @@ import {
 } from '../src/modules/e-persuratan/data-master/utils/faDetail.js';
 import {
   bandingkan,
+  jumlahkan,
   peringatanSumber,
 } from '../src/modules/e-persuratan/data-master/utils/bandingMak.js';
 import { pindahVersi, versiPada } from '../src/modules/e-persuratan/makPohon.js';
@@ -282,22 +283,21 @@ const keNodes = (lap, kodeLama = false) => [
       : {}),
   })),
 ];
-const hitung = (h) =>
-  Object.fromEntries(Object.entries(h).map(([k, v]) => [k, Array.isArray(v) ? v.length : v]));
+const ringkas = (h) => JSON.stringify({ ...h.jumlah, saran: h.saran });
 const sama = bandingkan(r, keNodes(r, true));
 cek(
   'isi sama (kode lama A = 0A, 1 = 000001) → tidak ada perubahan, saran timpa',
-  sama.saran === 'timpa' && sama.sama === 3 && !sama.baru.length && !sama.hilang.length,
-  JSON.stringify(hitung(sama)),
+  sama.saran === 'timpa' && sama.jumlah.sama === 3 && sama.baris.length === 3,
+  ringkas(sama),
 );
 const naik = await baca({ i1: angka(1000000, 300000, 100000) });
 const hanyaReal = bandingkan(naik, keNodes(r));
 cek(
   'hanya realisasi berubah → saran timpa',
-  hanyaReal.saran === 'timpa' && hanyaReal.realisasi.length === 1 && !hanyaReal.turun.length,
-  JSON.stringify(hitung(hanyaReal)),
+  hanyaReal.saran === 'timpa' && hanyaReal.jumlah.realisasi === 1 && !hanyaReal.jumlah.turun,
+  ringkas(hanyaReal),
 );
-cek('realisasi berkurang ditandai', bandingkan(r, keNodes(naik)).turun.length === 1);
+cek('realisasi berkurang ditandai', bandingkan(r, keNodes(naik)).jumlah.turun === 1);
 const revisi = await baca({ i1: angka(1500000, 250000, 50000) });
 const nodesManual = keNodes(r).map((n) =>
   n.tingkat === 'item' && n.pagu === 1000000 ? { ...n, diubahManual: true } : n,
@@ -307,10 +307,44 @@ const beda = bandingkan(revisi, nodesManual);
 cek(
   'pagu berubah & Item hilang → saran versi baru; hasil edit manual disebut',
   beda.saran === 'baru' &&
-    beda.pagu.length === 1 &&
-    beda.hilang.length === 1 &&
-    beda.manual.length === 1,
-  JSON.stringify(hitung(beda)),
+    beda.jumlah.pagu === 1 &&
+    beda.jumlah.hilang === 1 &&
+    beda.jumlah.manual === 1,
+  ringkas(beda),
+);
+const totalNode = (nodes, f) => nodes.reduce((t, n) => t + (f(n) || 0), 0);
+const totalLama = jumlahkan(beda.baris, 'lama');
+const totalBaru = jumlahkan(beda.baris, 'baru');
+cek(
+  'jumlah baris rekapan = jumlah seluruh Item versi lama & berkas',
+  totalLama.pagu === totalNode(nodesManual, (n) => n.pagu) &&
+    totalBaru.pagu === totalNode(revisi.simpul, (n) => n.tingkat === 'item' && n.angka.pagu) &&
+    totalBaru.sisa === totalNode(revisi.simpul, (n) => n.tingkat === 'item' && n.angka.sisa),
+  JSON.stringify({ totalLama, totalBaru }),
+);
+const lockLama = keNodes(r).map((n) => (n.tingkat === 'item' ? { ...n, lockPagu: 7 } : n));
+const bedaLock = bandingkan(r, lockLama).baris.filter((b) => b.kelompok.includes('pagu'));
+cek(
+  'hanya Lock Pagu berubah → ikut tercatat dengan angka lama & baru',
+  bedaLock.length > 0 && bedaLock.every((b) => b.lama.lock === 7 && b.baru.lock !== 7),
+  JSON.stringify(bedaLock),
+);
+const akunMati = keNodes(r).map((n) => (n.tingkat === 'akun' ? { ...n, aktif: false } : n));
+const hidupLagi = bandingkan(r, akunMati);
+cek(
+  'Item di bawah Akun nonaktif tidak dihitung sebagai isi lama',
+  jumlahkan(hidupLagi.baris, 'lama').pagu === 0 && hidupLagi.jumlah.sama === 0,
+  ringkas(hidupLagi),
+);
+const pertama = bandingkan(r, []);
+cek(
+  'belum ada versi → semua data baru, saran versi baru',
+  pertama.saran === 'baru' && pertama.jumlah.baru === r.simpul.length,
+  ringkas(pertama),
+);
+cek(
+  'data hilang tampil di sebelah saudaranya (urut kode)',
+  beda.baris.every((b, i) => !i || beda.baris[i - 1].kunci <= b.kunci),
 );
 cek(
   'peringatan laporan lebih lama & beda jenis',
