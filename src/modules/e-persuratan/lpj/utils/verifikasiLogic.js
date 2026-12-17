@@ -18,9 +18,11 @@ import {
   lpjRowTotal,
   makOf,
   pelaksanaOf,
+  pelaksanaTransaksi,
   transaksiOf,
   uraianOf,
 } from './lpjLogic';
+import { tingkatUnit } from '@/utils/unitKerja';
 
 export const TAHAP = [
   { key: 'draft', label: 'Draft', kosong: 'Belum ada berkas yang belum memiliki ID LPJ.' },
@@ -171,6 +173,8 @@ function kelompokLampiran(files, code, { opsional = false } = {}) {
  */
 export function kelompokDokumen(berkas) {
   const pelaksana = pelaksanaOf(berkas);
+  // Rincian SPBy, SPTJM, dan Surat Pernyataan: sebanyak pelaksana di Detail Transaksi
+  const bertransaksi = pelaksanaTransaksi(berkas);
   if (!isPerjadin(berkas)) {
     const lamp = berkas.lampiran || {};
     const files = [
@@ -190,7 +194,7 @@ export function kelompokDokumen(berkas) {
         label: null,
         docs: [dokTunggal('spby', 'SPBy', 'SPBY'), dokTunggal('nota_dinas', 'Nota Dinas', 'ND')],
       },
-      perOrang(pelaksana, 'sptjm', 'SPTJM', 'SPTJM'),
+      perOrang(bertransaksi, 'sptjm', 'SPTJM', 'SPTJM'),
       { label: null, docs: [dokTunggal('kwitansi', 'Kwitansi', 'KWT')] },
       kelompokLampiran(files, 'DOC'),
     ];
@@ -205,7 +209,7 @@ export function kelompokDokumen(berkas) {
     { label: null, docs: [dokTunggal('sp', 'Surat Perintah (SP)', 'SP')] },
     perOrang(pelaksana, 'spd', 'SPD', 'SPD'),
     { label: null, docs: [dokTunggal('spby', 'SPBy', 'SPBY')] },
-    perOrang(pelaksana, 'rincian_spby', 'Rincian SPBy', 'RSB'),
+    perOrang(bertransaksi, 'rincian_spby', 'Rincian SPBy', 'RSB'),
     {
       label: null,
       docs: [
@@ -213,8 +217,8 @@ export function kelompokDokumen(berkas) {
         dokTunggal('kwitansi', 'Kwitansi', 'KWT'),
       ],
     },
-    perOrang(pelaksana, 'sptjm', 'SPTJM', 'SPTJM'),
-    perOrang(pelaksana, 'suratpernyataan', 'Surat Pernyataan Pengeluaran', 'SPP'),
+    perOrang(bertransaksi, 'sptjm', 'SPTJM', 'SPTJM'),
+    perOrang(bertransaksi, 'suratpernyataan', 'Surat Pernyataan Pengeluaran', 'SPP'),
     { label: null, docs: [dokTunggal('nominatif', 'Daftar Nominatif', 'NOM')] },
     { label: null, docs: [dokTunggal('laporan', 'Laporan Kegiatan', 'LAP')] },
     kelompokLampiran(fotos, 'FOTO', { opsional: true }),
@@ -380,20 +384,54 @@ export function pokUntukDibekukan(berkas, verif, mak) {
 export const rpTitik = (n) => 'Rp.' + Math.round(Number(n) || 0).toLocaleString('id-ID') + ',-';
 
 /**
- * Baris tabel lembar: satu baris per JENIS dokumen (dokumen per pelaksana / per berkas
- * cukup satu baris; kolom Staf PPK tercentang bila semua dokumen di kelompoknya tercentang).
- * Kolom PPK dan Keterangan dibiarkan kosong untuk diisi tangan.
+ * Baris tabel lembar menurut format kantor: [label, kunci dokumen Pemeriksaan Dokumen yang
+ * mewakilinya]. Kunci dokumen per pelaksana/berkas berawalan sama ("spd_{pegawaiId}"). Setiap dokumen
+ * wajib masuk ke salah satu baris. POK Terakhir dan SPP (kosong) ditambahkan template.
  */
-export function barisLembar(kelompok, verif) {
-  return kelompok.reduce((acc, g) => {
-    if (g.kelompok) {
-      const ok = g.docs.every((d) => dokLengkap(verif, d.key));
-      acc.push({ label: g.label, staf: ok });
-    } else {
-      g.docs.forEach((d) => acc.push({ label: d.nama, staf: dokLengkap(verif, d.key) }));
-    }
-    return acc;
-  }, []);
+const BARIS_PERJADIN = [
+  ['Nota Dinas', ['nota_dinas']],
+  ['Daftar Nominatif', ['nominatif']],
+  ['Surat Perintah', ['sp']],
+  ['SPD', ['spd']],
+  // Lembar belakang SPD ("Tiba di") + Perhitungan SPD Rampung di Surat Pernyataan Pengeluaran
+  ['Rampung Tiba', ['spd', 'suratpernyataan']],
+  ['Kuitansi', ['kwitansi', 'spby']],
+  ['Rincian Biaya Perjalanan Dinas', ['suratpernyataan']],
+  // Rincian SPBy = pernyataan pengeluaran tanpa bukti; SPTJM menyatakan daftar ini benar
+  ['Daftar Pengeluaran Riil', ['rincian_spby', 'sptjm']],
+  ['Tiket dan Boarding Pass', ['tiket']],
+  ['Bill Hotel/Surat Pernyataan Tidak Menginap di Hotel', ['bill_hotel']],
+  ['Laporan Perjalanan Dinas', ['laporan', 'foto_laporan']],
+];
+const BARIS_NON_PERJADIN = [
+  ['Nota Dinas', ['nota_dinas']],
+  ['Kuitansi/Bukti Pembelian', ['kwitansi', 'nota_pembayaran']],
+  ['Berkas Pertanggungjawaban', ['spby', 'sptjm', 'foto_bukti', 'lampiran']],
+];
+
+/**
+ * Baris tabel lembar; kolom Staf PPK tercentang bila semua dokumen di baris itu tercentang. Kolom
+ * PPK dan Keterangan dibiarkan kosong untuk diisi tangan.
+ */
+export function barisLembar(berkas, docs, verif) {
+  const baris = isPerjadin(berkas) ? BARIS_PERJADIN : BARIS_NON_PERJADIN;
+  return baris.map(([label, kunci]) => {
+    const isi = docs.filter((d) => kunci.some((k) => d.key === k || d.key.startsWith(`${k}_`)));
+    return { label, staf: isi.length > 0 && isi.every((d) => dokLengkap(verif, d.key)) };
+  });
+}
+
+/**
+ * "Bagian" lembar Non-Perjadin: nama urusan/subseksi pelaksana pertama yang punya. Bila tidak ada
+ * (semuanya langsung di subbagian/seksi), nama subbagian/seksi itu; pegawai tingkat kantor dilewati.
+ * @param {(pegawaiId: string) => object|undefined} unitPegawai  unit kerja pegawai (`pegawai_unit`)
+ */
+export function bagianNonPerjadin(berkas, unitPegawai) {
+  const units = pelaksanaOf(berkas)
+    .map((p) => unitPegawai?.(p.pegawaiId))
+    .filter(Boolean);
+  const unit = [2, 1].map((t) => units.find((u) => tingkatUnit(u.jenis) === t)).find(Boolean);
+  return unit?.nama || '';
 }
 
 /** Isi "Catatan Staf PPK": "Lengkap", atau dokumen wajib yang belum diperiksa. */
@@ -409,20 +447,22 @@ export function catatanLembar(docs, verif) {
 /**
  * Data lengkap Lembar Verifikasi untuk template PDF `lembar-verifikasi` di
  * src/components/SuratPreview/SuratPreviewCanvas.jsx (lewat resolveDokumen → `data.lembar`).
- * @param {{ mak?, pejabat?, verifikasi? }} konteks  verifikasi = bagian verifikasi keuangan/status
+ * @param {{ mak?, pejabat?, verifikasi?, unitPegawai? }} konteks  verifikasi = bagian verifikasi
+ *   keuangan/status; unitPegawai = pencari unit kerja pegawai (lihat bagianNonPerjadin)
  */
-export function dataLembar(berkas, { mak, pejabat, verifikasi } = {}) {
+export function dataLembar(berkas, { mak, pejabat, verifikasi, unitPegawai } = {}) {
   const verif = verifikasi || {};
-  const kelompok = kelompokDokumen(berkas);
+  const perjadin = isPerjadin(berkas);
+  const docs = semuaDokumen(kelompokDokumen(berkas));
   const nom = nominalBerkas(berkas, verif, mak);
   const pelaksana = pelaksanaOf(berkas).map((p) => p.nama);
   return {
     id: lpjIdOf(berkas),
-    jenisTeks: isPerjadin(berkas) ? 'PERJALANAN DINAS' : 'KEGIATAN NON-PERJADIN',
+    jenisTeks: perjadin ? 'PERJALANAN DINAS' : 'KEGIATAN NON-PERJADIN',
     meta: [
       [
         ['Biro/ Divisi', 'Sub Bagian Tata Usaha'],
-        ['Bagian', (isPerjadin(berkas) ? berkas.spd?.seksi : '') || ''],
+        ['Bagian', (perjadin ? berkas.spd?.seksi : bagianNonPerjadin(berkas, unitPegawai)) || ''],
         ['Kegiatan', uraianOf(berkas)],
       ],
       [
@@ -435,7 +475,9 @@ export function dataLembar(berkas, { mak, pejabat, verifikasi } = {}) {
       ],
     ],
     nom,
-    rows: barisLembar(kelompok, verif),
-    catatan: catatanLembar(semuaDokumen(kelompok), verif),
+    rows: barisLembar(berkas, docs, verif),
+    // Format kantor Non-Perjadin: catatan merah, kotak paraf di kanan bawah
+    nonPerjadin: !perjadin,
+    catatan: catatanLembar(docs, verif),
   };
 }
