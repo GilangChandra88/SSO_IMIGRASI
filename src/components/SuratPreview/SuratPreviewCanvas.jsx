@@ -2886,95 +2886,128 @@ const LaporanKegiatan = ({ data }) => {
 // ─── LEMBAR VERIFIKASI PPK ────────────────────────────────────────────────────
 // Lembar Verifikasi berkas LPJ (LembarSheet purwarupa admin). `data.lembar` disusun modul LPJ
 // (dataLembar di lpj/utils/verifikasiLogic.js): { id, jenisTeks, meta, nom, rows,
-// catatan, nonPerjadin }.
+// catatan }. Bingkai, huruf tebal, dan warna mengikuti lembar cetak yang dipakai kantor.
 // Huruf standar PDF tidak punya tanda centang, jadi centang digambar dengan SVG.
-const LV_GARIS = '#1f2937';
+const LV_GARIS = '#111827';
+const LV_MERAH = '#C00000';
+const LV_BIRU = '#4472C4';
 
-const lvStyles = StyleSheet.create({
-  page: { padding: 36, fontFamily: 'Helvetica', fontSize: 9.5, color: '#111827' },
-  bingkai: { borderWidth: 1.2, borderColor: LV_GARIS },
-  kepala: { flexDirection: 'row', borderBottomWidth: 1.2, borderColor: LV_GARIS },
-  judul: {
-    flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    fontFamily: 'Helvetica-Bold',
-    fontSize: 17,
-    lineHeight: 1.15,
-    letterSpacing: 1,
-  },
-  ppk: {
-    width: 170,
-    borderLeftWidth: 1.2,
-    borderColor: LV_GARIS,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-  },
-  ppkB: { fontFamily: 'Helvetica-Bold', fontSize: 15 },
-  ppkS: { fontFamily: 'Helvetica-Bold', fontSize: 8.5, marginTop: 2, letterSpacing: 0.4 },
-  grup: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderBottomWidth: 0.8,
-    borderColor: LV_GARIS,
-  },
-  baris: { flexDirection: 'row', marginVertical: 1.5 },
-  dt: { width: 118 },
-  dd: { flex: 1 },
-  items: { width: '100%' },
-  item: { flexDirection: 'row', marginBottom: 1 },
-  itemKode: { width: 52, fontFamily: 'Courier', fontSize: 8.5 },
-  itemNama: { flex: 1 },
-  itemNilai: { width: 92, textAlign: 'right' },
-  tabel: { borderBottomWidth: 0.8, borderColor: LV_GARIS },
-  tr: { flexDirection: 'row', borderTopWidth: 0.8, borderColor: LV_GARIS },
-  th: { fontFamily: 'Helvetica-Bold', backgroundColor: '#f3f4f6' },
-  cNo: { width: 30, padding: 4, textAlign: 'center', borderRightWidth: 0.8, borderColor: LV_GARIS },
-  cDok: { flex: 1, padding: 4, borderRightWidth: 0.8, borderColor: LV_GARIS },
-  cCek: {
-    width: 52,
-    padding: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRightWidth: 0.8,
-    borderColor: LV_GARIS,
-  },
-  cKet: { width: 110, padding: 4 },
-  catatan: { padding: 5, paddingHorizontal: 8, borderTopWidth: 0.8, borderColor: LV_GARIS },
-  catatanPpk: { minHeight: 46 },
-  tebal: { fontFamily: 'Helvetica-Bold' },
-  merah: { color: '#A62D2D', fontFamily: 'Helvetica-Bold' },
-  teksMerah: { color: '#A62D2D' },
-  paraf: { flexDirection: 'row' },
-  parafSel: { flex: 1, height: 74, padding: 6 },
-  parafKiri: { borderRightWidth: 0.8, borderColor: LV_GARIS },
-  // Non-Perjadin: bingkai setinggi halaman, dua kotak paraf terpisah di kanan bawah
-  bingkaiPenuh: { minHeight: 750 },
-  parafKanan: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginTop: 'auto',
-    paddingTop: 24,
-    paddingRight: 48,
-    paddingBottom: 72,
-  },
-  parafKotak: {
-    width: 84,
-    height: 74,
-    marginLeft: 26,
-    borderWidth: 0.8,
-    borderColor: LV_GARIS,
-  },
-  parafLabel: {
-    paddingVertical: 4,
-    textAlign: 'center',
-    borderBottomWidth: 0.8,
-    borderColor: LV_GARIS,
-  },
-  labelDaftar: { marginBottom: 3 },
-  kaki: { marginTop: 6, fontSize: 7.5, color: '#6b7280' },
-});
+// `rapat` = jarak & huruf lebih kecil, supaya berkas dengan banyak Item MAK tetap satu halaman;
+// `tepi` = jarak bingkai ke tepi atas & bawah kertas
+const buatLvStyles = (rapat, tepi) =>
+  StyleSheet.create({
+    page: {
+      paddingVertical: tepi,
+      paddingHorizontal: 64,
+      fontFamily: 'Helvetica',
+      fontSize: rapat ? 8.5 : 9.5,
+      color: '#111827',
+    },
+    // Bingkai ganda: garis luar tebal, garis dalam tipis, setinggi halaman
+    bingkaiLuar: { borderWidth: 4, borderColor: LV_GARIS, padding: 1.5 },
+    bingkai: { borderWidth: 1, borderColor: LV_GARIS, minHeight: 812 - 2 * tepi },
+    kepala: { flexDirection: 'row', borderBottomWidth: 0.8, borderColor: LV_GARIS },
+    judul: {
+      flex: 1,
+      paddingVertical: rapat ? 8 : 18,
+      textAlign: 'center',
+      fontFamily: 'Helvetica-Bold',
+      fontSize: 18,
+      lineHeight: 1.15,
+    },
+    ppk: {
+      flex: 1,
+      borderLeftWidth: 2.5,
+      borderColor: LV_GARIS,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 8,
+    },
+    ppkB: { fontFamily: 'Helvetica-Bold', fontSize: 18, color: LV_BIRU },
+    ppkS: { fontFamily: 'Helvetica-Bold', fontSize: 11, marginTop: 3, color: LV_BIRU },
+    meta: {
+      paddingTop: rapat ? 6 : 10,
+      paddingHorizontal: 20,
+      borderBottomWidth: 0.8,
+      borderColor: LV_GARIS,
+      fontFamily: 'Helvetica-Bold',
+    },
+    grup: { marginBottom: rapat ? 5 : 10 },
+    baris: { flexDirection: 'row', marginVertical: 1 },
+    dt: { width: 62 },
+    dtLebar: { width: 118 },
+    dd: { flex: 1 },
+    items: { width: '100%' },
+    item: { flexDirection: 'row', marginBottom: 1 },
+    itemKode: { width: 52 },
+    itemNama: { flex: 1 },
+    itemNilai: { width: 92, textAlign: 'right' },
+    tabel: {
+      marginTop: rapat ? 8 : 12,
+      marginHorizontal: 24,
+      borderWidth: 0.8,
+      borderTopWidth: 0,
+      borderColor: LV_GARIS,
+    },
+    tr: { flexDirection: 'row', borderTopWidth: 0.8, borderColor: LV_GARIS },
+    th: { fontFamily: 'Helvetica-Bold', textAlign: 'center' },
+    cNo: {
+      width: 30,
+      padding: 3,
+      paddingVertical: rapat ? 1.5 : 3,
+      textAlign: 'center',
+      borderRightWidth: 0.8,
+      borderColor: LV_GARIS,
+    },
+    cDok: {
+      flex: 1,
+      padding: 3,
+      paddingVertical: rapat ? 1.5 : 3,
+      paddingLeft: 5,
+      borderRightWidth: 0.8,
+      borderColor: LV_GARIS,
+    },
+    cCek: {
+      width: 42,
+      padding: 3,
+      paddingVertical: rapat ? 1.5 : 3,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRightWidth: 0.8,
+      borderColor: LV_GARIS,
+    },
+    cKet: { width: 96, padding: 3, paddingVertical: rapat ? 1.5 : 3, paddingLeft: 5 },
+    catatan: {
+      minHeight: rapat ? 18 : 24,
+      paddingVertical: rapat ? 2.5 : 4,
+      paddingHorizontal: 5,
+      borderTopWidth: 0.8,
+      borderColor: LV_GARIS,
+    },
+    merah: { color: LV_MERAH },
+    // Dua kotak paraf di kanan bawah; sisa ruang dibagi di atas (3) dan di bawahnya (2)
+    ruangAtas: { flexGrow: 3, minHeight: 14 },
+    ruangBawah: { flexGrow: 2, minHeight: 12 },
+    paraf: { flexDirection: 'row', justifyContent: 'flex-end', paddingRight: 46 },
+    parafKotak: {
+      width: 80,
+      height: 70,
+      marginLeft: 26,
+      borderWidth: 0.8,
+      borderColor: LV_GARIS,
+    },
+    parafLabel: {
+      paddingVertical: 4,
+      textAlign: 'center',
+      borderBottomWidth: 0.8,
+      borderColor: LV_GARIS,
+    },
+    labelDaftar: { marginBottom: 3 },
+    kaki: { marginTop: 6, fontSize: 7.5, color: '#6b7280' },
+  });
+const lvStyles = buatLvStyles(false, 64);
+// Makin banyak Item MAK, makin sempit jarak ke tepi kertas
+const lvStylesItem = (jumlah) => buatLvStyles(true, jumlah <= 4 ? 64 : jumlah <= 6 ? 40 : 22);
 
 const LvCentang = () => (
   <Svg width={10} height={10} viewBox="0 0 24 24">
@@ -2991,136 +3024,123 @@ const lvItemSingkat = (label) =>
     .replace(/^Biaya\s+/i, '')
     .trim();
 
-const LvDaftarItem = ({ lines, nilai }) => (
-  <View style={lvStyles.items}>
+const LvDaftarItem = ({ lv, lines, nilai }) => (
+  <View style={lv.items}>
     {lines.map((ln) => (
-      <View key={ln.key} style={lvStyles.item}>
-        <Text style={lvStyles.itemKode}>{ln.kode}</Text>
-        <Text style={lvStyles.itemNama}>{lvItemSingkat(ln.label)}</Text>
-        <Text style={lvStyles.itemNilai}>{lvRupiahAtauStrip(nilai(ln))}</Text>
+      <View key={ln.key} style={lv.item}>
+        <Text style={lv.itemKode}>{ln.kode}</Text>
+        <Text style={lv.itemNama}>{lvItemSingkat(ln.label)}</Text>
+        <Text style={lv.itemNilai}>{lvRupiahAtauStrip(nilai(ln))}</Text>
       </View>
     ))}
   </View>
 );
 
 const LembarVerifikasi = ({ data }) => {
-  const lv = lvStyles;
   const l = data.lembar || {};
   const nom = l.nom || { lines: [] };
   const rows = l.rows || [];
+  const lv = nom.multi ? lvStylesItem(nom.lines.length) : lvStyles;
   return (
     <Page size="A4" style={lv.page}>
-      <View style={l.nonPerjadin ? [lv.bingkai, lv.bingkaiPenuh] : lv.bingkai}>
-        <View style={lv.kepala}>
-          <Text style={lv.judul}>{'LEMBAR\nVERIFIKASI'}</Text>
-          <View style={lv.ppk}>
-            <Text style={lv.ppkB}>PPK</Text>
-            <Text style={lv.ppkS}>{l.jenisTeks || ''}</Text>
+      <View style={lv.bingkaiLuar}>
+        <View style={lv.bingkai}>
+          <View style={lv.kepala}>
+            <Text style={lv.judul}>{'LEMBAR\nVERIFIKASI'}</Text>
+            <View style={lv.ppk}>
+              <Text style={lv.ppkB}>PPK</Text>
+              <Text style={lv.ppkS}>{l.jenisTeks || ''}</Text>
+            </View>
           </View>
-        </View>
 
-        {(l.meta || []).map((grup, gi) => (
-          <View key={gi} style={lv.grup}>
-            {grup.map(([label, nilai]) => (
-              <View key={label} style={lv.baris}>
-                <Text style={lv.dt}>{label}</Text>
-                <Text>: </Text>
-                {label === 'Jumlah' && nom.multi ? (
-                  <View style={lv.dd}>
-                    <LvDaftarItem lines={nom.lines} nilai={(ln) => ln.nilai} />
+          <View style={lv.meta}>
+            {(l.meta || []).map((grup, gi) => (
+              <View key={gi} style={lv.grup}>
+                {grup.map(([label, nilai]) => (
+                  <View key={label} style={lv.baris}>
+                    <Text style={gi === 2 ? lv.dtLebar : lv.dt}>{label}</Text>
+                    <Text>: </Text>
+                    {label === 'Jumlah' && nom.multi ? (
+                      <View style={lv.dd}>
+                        <LvDaftarItem lv={lv} lines={nom.lines} nilai={(ln) => ln.nilai} />
+                      </View>
+                    ) : (
+                      <Text style={lv.dd}>{nilai || '—'}</Text>
+                    )}
                   </View>
-                ) : (
-                  <Text style={lv.dd}>{nilai || '—'}</Text>
-                )}
+                ))}
               </View>
             ))}
           </View>
-        ))}
 
-        <View style={lv.tabel}>
-          <View style={[lv.tr, lv.th]}>
-            <Text style={lv.cNo}>No.</Text>
-            <Text style={lv.cDok}>Kelengkapan Dokumen</Text>
-            <Text style={lv.cCek}>Staf PPK</Text>
-            <Text style={lv.cCek}>PPK</Text>
-            <Text style={lv.cKet}>Keterangan</Text>
-          </View>
-          {rows.map((r, i) => (
-            <View key={r.label} style={lv.tr} wrap={false}>
-              <Text style={lv.cNo}>{i + 1}</Text>
-              <Text style={lv.cDok}>{r.label}</Text>
-              <View style={lv.cCek}>{r.staf && <LvCentang />}</View>
-              {/* PPK & Keterangan sengaja kosong: diisi tangan setelah dicetak */}
+          <View style={lv.tabel}>
+            <View style={[lv.tr, lv.th]}>
+              <Text style={lv.cNo}>No.</Text>
+              <Text style={lv.cDok}>Kelengkapan Dokumen</Text>
+              <Text style={lv.cCek}>Staf PPK</Text>
+              <Text style={lv.cCek}>PPK</Text>
+              <Text style={lv.cKet}>Keterangan</Text>
+            </View>
+            {rows.map((r, i) => (
+              <View key={r.label} style={lv.tr} wrap={false}>
+                <Text style={lv.cNo}>{i + 1}</Text>
+                <Text style={lv.cDok}>{r.label}</Text>
+                <View style={lv.cCek}>{r.staf && <LvCentang />}</View>
+                {/* PPK & Keterangan sengaja kosong: diisi tangan setelah dicetak */}
+                <View style={lv.cCek} />
+                <View style={lv.cKet} />
+              </View>
+            ))}
+            <View style={lv.tr} wrap={false}>
+              <Text style={lv.cNo}>{rows.length + 1}</Text>
+              <Text style={lv.cDok}>POK Terakhir</Text>
+              <View style={lv.cCek} />
+              <View style={lv.cCek} />
+              <Text style={lv.cKet}>{nom.multi || nom.pok == null ? '' : lvRupiah(nom.pok)}</Text>
+            </View>
+            {/* Baris SPP: semua kolomnya kosong untuk diisi tangan */}
+            <View style={lv.tr} wrap={false}>
+              <Text style={lv.cNo}>{rows.length + 2}</Text>
+              <Text style={lv.cDok}>SPP</Text>
+              <View style={lv.cCek} />
               <View style={lv.cCek} />
               <View style={lv.cKet} />
             </View>
-          ))}
-          <View style={lv.tr} wrap={false}>
-            <Text style={lv.cNo}>{rows.length + 1}</Text>
-            <Text style={lv.cDok}>POK Terakhir</Text>
-            <View style={lv.cCek} />
-            <View style={lv.cCek} />
-            <Text style={lv.cKet}>{nom.multi || nom.pok == null ? '' : lvRupiah(nom.pok)}</Text>
-          </View>
-          {/* Baris SPP: semua kolomnya kosong untuk diisi tangan */}
-          <View style={lv.tr} wrap={false}>
-            <Text style={lv.cNo}>{rows.length + 2}</Text>
-            <Text style={lv.cDok}>SPP</Text>
-            <View style={lv.cCek} />
-            <View style={lv.cCek} />
-            <View style={lv.cKet} />
-          </View>
 
-          <View style={lv.catatan} wrap={false}>
-            <Text style={l.nonPerjadin ? lv.teksMerah : undefined}>
-              Catatan Staf PPK:{' '}
-              <Text style={l.catatan === 'Lengkap' && !l.nonPerjadin ? lv.tebal : lv.merah}>
-                {l.catatan || ''}
-              </Text>
-            </Text>
-          </View>
-          {nom.multi && (
             <View style={lv.catatan} wrap={false}>
-              <Text style={lv.labelDaftar}>POK terakhir :</Text>
-              <LvDaftarItem lines={nom.lines} nilai={(ln) => ln.pok} />
+              <Text style={lv.merah}>Catatan Staf PPK: {l.catatan || ''}</Text>
             </View>
-          )}
-          <View style={[lv.catatan, lv.catatanPpk]} wrap={false}>
-            <Text>Catatan PPK:</Text>
-          </View>
-          <View style={lv.catatan} wrap={false}>
-            {nom.multi ? (
-              <>
-                <Text style={lv.labelDaftar}>Sisa Anggaran Setelah Tagihan ini :</Text>
-                <LvDaftarItem lines={nom.lines} nilai={(ln) => ln.sisa} />
-              </>
-            ) : (
-              <Text>
-                Sisa Anggaran Setelah Tagihan ini :{' '}
-                <Text style={lv.tebal}>{lvRupiahAtauStrip(nom.sisa)}</Text>
-              </Text>
+            {nom.multi && (
+              <View style={lv.catatan} wrap={false}>
+                <Text style={lv.labelDaftar}>POK terakhir :</Text>
+                <LvDaftarItem lv={lv} lines={nom.lines} nilai={(ln) => ln.pok} />
+              </View>
             )}
+            <View style={lv.catatan} wrap={false}>
+              <Text style={lv.merah}>Catatan PPK:</Text>
+            </View>
+            <View style={lv.catatan} wrap={false}>
+              {nom.multi ? (
+                <>
+                  <Text style={lv.labelDaftar}>Sisa Anggaran Setelah Tagihan ini :</Text>
+                  <LvDaftarItem lv={lv} lines={nom.lines} nilai={(ln) => ln.sisa} />
+                </>
+              ) : (
+                <Text>Sisa Anggaran Setelah Tagihan ini : {lvRupiahAtauStrip(nom.sisa)}</Text>
+              )}
+            </View>
           </View>
-        </View>
 
-        {l.nonPerjadin ? (
-          <View style={lv.parafKanan} wrap={false}>
+          <View style={lv.ruangAtas} />
+          <View style={lv.paraf} wrap={false}>
             {['Paraf PPK', 'Paraf KPA'].map((label) => (
               <View key={label} style={lv.parafKotak}>
                 <Text style={lv.parafLabel}>{label}</Text>
               </View>
             ))}
           </View>
-        ) : (
-          <View style={lv.paraf} wrap={false}>
-            <View style={[lv.parafSel, lv.parafKiri]}>
-              <Text>Paraf PPK</Text>
-            </View>
-            <View style={lv.parafSel}>
-              <Text>Paraf KPA</Text>
-            </View>
-          </View>
-        )}
+          <View style={lv.ruangBawah} />
+        </View>
       </View>
       {l.id ? <Text style={lv.kaki}>{l.id}</Text> : null}
     </Page>
