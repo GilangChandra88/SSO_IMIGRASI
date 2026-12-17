@@ -7,7 +7,14 @@
 import { SURAT_REGISTRY } from '@/data/surat';
 import { teksDipa } from '../../useDipa';
 import { LAP_PENUTUP_BAKU, NP_PACK_DOCS } from '../data/masterLpj';
-import { isPerjadin, lpjIdOf, makOf, pelaksanaOf, transaksiOf } from './lpjLogic';
+import {
+  isPerjadin,
+  lpjIdOf,
+  makOf,
+  pelaksanaOf,
+  penanggungJawabDari,
+  transaksiTercetak,
+} from './lpjLogic';
 import { dataLembar } from './verifikasiLogic';
 
 // Dokumen yang sudah punya template PDF (key dokumen → id definisi surat)
@@ -72,10 +79,9 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
   const byId = Object.fromEntries(pelaksana.map((p) => [p.pegawaiId, p]));
   const { ppk, bendahara, ppkSpd } = pejabat || {};
 
-  // Urutkan mengikuti urutan pelaksana (baris pertama = pelaksana pertama = penerima uang)
+  // Urutkan mengikuti urutan pelaksana (Non-Perjadin: baris pertama = penerima uang)
   const urutan = Object.fromEntries(pelaksana.map((p, i) => [p.pegawaiId, i]));
-  const detail_transaksi = transaksiOf(pack)
-    .filter((t) => t.itemNodeId || t.jumlah > 0)
+  const detail_transaksi = transaksiTercetak(pack)
     .map((t, i) => ({ t, i }))
     .sort(
       (a, b) =>
@@ -116,8 +122,12 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
   const spd = pack.spd || {};
   const lpj = pack.lpj || {};
   const lap = pack.laporan || {};
+  const pj = penanggungJawabDari(sp);
   return {
     ...data,
+    // Penanggung jawab SP: "Dari", Penerima & penanda tangan Nota Dinas, serta penerima uang di
+    // Kwitansi dan SPBy
+    penanggung_jawab: pj ? formatPegawai(pj) : '',
     // "Untuk Pembayaran" Kwitansi & SPBy serta kolom Uraian Kegiatan Nota Dinas (dokumen Fase 3)
     // mengikuti Keterangan di form LPJ & SPBy; kosong → uraian kegiatan berkas
     uraian: String(lpj.keterangan || '').trim() || data.uraian,
@@ -171,9 +181,10 @@ export function punyaTemplatePdf(item) {
 /**
  * Tentukan cara menampilkan satu dokumen.
  * @param item dokumen/sub-dokumen dari lpjDetailStages: { key, docKey?, pegawai?, label }
- * @param {{ dipa?, pejabat?, mak?, verifikasi? }} konteks  mak = konteks MAK (POK & Sisa Anggaran
+ * @param {{ dipa?, pejabat?, mak?, verifikasi?, unitPegawai? }} konteks  mak = konteks MAK (POK & Sisa Anggaran
  *   Lembar Verifikasi; tanpa ini kolom POK/Sisa berisi "—"); verifikasi = bagian verifikasi
- *   keuangan/status (centang dokumen & koreksi nominal)
+ *   keuangan/status (centang dokumen & koreksi nominal); unitPegawai = pencari unit kerja pegawai
+ *   ("Bagian" Lembar Verifikasi Non-Perjadin)
  * @returns {{kind:'pdf', label, surat, data, packItem}|{kind:'files', label, files}|{kind:'placeholder', label}}
  */
 export function resolveDokumen(pack, item, konteks = {}) {

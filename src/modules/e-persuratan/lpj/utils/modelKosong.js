@@ -23,6 +23,7 @@ export const spKosong = (orang = null) => ({
   menimbang: '',
   dasar: [],
   kepada: orang ? [orang] : [],
+  penanggungJawabId: '', // pegawaiId di `kepada`; '' = orang pertama (penanggungJawabDari)
   untuk: [''],
   pejabat: null, // Orang + kategori: 'kepala' | 'plt' | 'plh'
   terkunci: false,

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import SuratPreviewModal from '@/components/SuratPreview/SuratPreviewModal';
+import { usePegawaiRingkas } from '@/context/usePegawaiRingkas';
 import { usePejabat } from '@/context/usePejabat';
+import { useUnitKerja } from '@/context/useUnitKerja';
 import { useDipa } from '../../useDipa';
 import { resolveDokumen, tanggalPejabat } from '../utils/dokumenLpj';
 import { cetakBlob, cetakPdf, pdfGabungan, siapkanPdf } from '../utils/cetakPdf';
@@ -21,6 +23,7 @@ import PdfGabunganModal from '../components/PdfGabunganModal';
  * nominal); `pejabat` (opsional, `{ ppk, bendahara }` salinan Orang yang dibekukan saat
  * verifikasi) mengisi tanda tangan PPK/Bendahara; yang kosong diisi pejabat yang berlaku pada
  * tanggal dokumen (`pegawai_pejabat`, lihat tanggalPejabat), dan SPD memakai PPK pada tanggal SPD.
+ * "Bagian" Lembar Verifikasi Non-Perjadin = urusan/subseksi pelaksana dari Kepegawaian.
  * Teks DIPA dibaca dari `mak_dipa` tahun anggaran berkas. Render `modal` di halaman pemanggil.
  */
 export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
@@ -35,6 +38,8 @@ export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
   }, []);
   const { dipa } = useDipa(pack?.tahunAnggaran);
   const { pejabatPada } = usePejabat();
+  const { byId: pegawaiById } = usePegawaiRingkas();
+  const { byId: unitById } = useUnitKerja();
   const tanggal = tanggalPejabat(pack);
   const konteks = {
     dipa,
@@ -45,6 +50,7 @@ export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
     },
     mak,
     verifikasi,
+    unitPegawai: (pegawaiId) => unitById[pegawaiById[pegawaiId]?.unitId],
   };
 
   const lihat = (item) => setPreview(resolveDokumen(pack, item, konteks));

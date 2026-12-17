@@ -38,46 +38,46 @@ export const NP_PACK_DOCS = [
 
 // Dokumen yang dihasilkan form SPBy & Rincian Bayar (Non-Perjadin)
 export const NP_RINCIAN_DOCS = [
-  { num: 1, key: 'spby', label: 'SPBy', perPelaksana: false },
-  { num: 2, key: 'nota_dinas', label: 'Nota Dinas', perPelaksana: false },
+  { num: 1, key: 'spby', label: 'SPBy', perTransaksi: false },
+  { num: 2, key: 'nota_dinas', label: 'Nota Dinas', perTransaksi: false },
   {
     num: 3,
     key: 'sptjm',
     label: 'SPTJM',
-    perPelaksana: true,
-    note: 'Setiap pelaksana mendapat satu lembar untuk ditandatangani basah',
+    perTransaksi: true,
+    note: 'Satu lembar per pelaksana di Detail Transaksi, untuk ditandatangani basah',
   },
-  { num: 4, key: 'kwitansi', label: 'Kwitansi', perPelaksana: false },
-  { num: 5, key: 'lembar_verifikasi', label: 'Lembar Verifikasi', perPelaksana: false },
+  { num: 4, key: 'kwitansi', label: 'Kwitansi', perTransaksi: false },
+  { num: 5, key: 'lembar_verifikasi', label: 'Lembar Verifikasi', perTransaksi: false },
 ];
 
 // Pack 7 dokumen pertanggungjawaban Perjadin (Fase 3)
 export const LPJ_DOCS = [
-  { num: 1, key: 'nota_dinas', label: 'Nota Dinas', perPelaksana: false },
-  { num: 2, key: 'kwitansi', label: 'Kwitansi', perPelaksana: false },
+  { num: 1, key: 'nota_dinas', label: 'Nota Dinas', perTransaksi: false },
+  { num: 2, key: 'kwitansi', label: 'Kwitansi', perTransaksi: false },
   {
     num: 3,
     key: 'sptjm',
     label: 'SPTJM',
-    perPelaksana: true,
-    note: 'Setiap pelaksana mendapat satu lembar untuk ditandatangani basah',
+    perTransaksi: true,
+    note: 'Satu lembar per pelaksana di Detail Transaksi, untuk ditandatangani basah',
   },
-  { num: 4, key: 'spby', label: 'SPBy', perPelaksana: false },
+  { num: 4, key: 'spby', label: 'SPBy', perTransaksi: false },
   {
     num: 5,
     key: 'rincian_spby',
     label: 'Rincian SPBy',
-    perPelaksana: true,
-    note: 'Setiap pelaksana mendapat satu lembar untuk ditandatangani basah',
+    perTransaksi: true,
+    note: 'Satu lembar per pelaksana di Detail Transaksi, untuk ditandatangani basah',
   },
   {
     num: 6,
     key: 'suratpernyataan',
     label: 'Surat Pernyataan Pengeluaran Biaya Perjalanan Dinas',
-    perPelaksana: true,
-    note: 'Setiap pelaksana mendapat satu lembar untuk ditandatangani basah',
+    perTransaksi: true,
+    note: 'Satu lembar per pelaksana di Detail Transaksi, untuk ditandatangani basah',
   },
-  { num: 7, key: 'nominatif', label: 'Nominatif Rincian Detail Transaksi', perPelaksana: false },
+  { num: 7, key: 'nominatif', label: 'Nominatif Rincian Detail Transaksi', perTransaksi: false },
 ];
 
 // Bagian Laporan Kegiatan yang diisi di form: [kunci, judul, wajib]. Susunan cetak:

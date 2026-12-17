@@ -41,6 +41,15 @@ export function pelaksanaOf(b) {
   return (isPerjadin(b) ? b.sp?.kepada : b.spby?.pelaksana) || [];
 }
 
+/**
+ * Penanggung jawab kegiatan (Orang) dari daftar "Kepada" Surat Perintah: yang dipilih
+ * (`penanggungJawabId`), atau orang pertama selama belum dipilih / yang dipilih sudah dilepas.
+ */
+export const penanggungJawabDari = (sp) => {
+  const kepada = sp?.kepada || [];
+  return kepada.find((p) => p.pegawaiId === sp.penanggungJawabId) || kepada[0] || null;
+};
+
 // ─── Angka & transaksi ───────────────────────────────────────────────────────
 
 /** "1.500.000" / 1500000 → 1500000 */
@@ -57,6 +66,18 @@ export const rupiah = (n) => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('
 export function transaksiOf(b) {
   if (!b) return [];
   return (isPerjadin(b) ? b.lpj?.transaksi : b.spby?.transaksi) || [];
+}
+
+/** Baris transaksi yang ikut tercetak di dokumen (baris kosong di form diabaikan). */
+export const transaksiTercetak = (b) => transaksiOf(b).filter((t) => t.itemNodeId || t.jumlah > 0);
+
+/**
+ * Pelaksana yang tercantum di Detail Transaksi, masing-masing sekali (= baris Daftar Nominatif).
+ * Menentukan banyaknya Rincian SPBy, SPTJM, dan Surat Pernyataan Pengeluaran.
+ */
+export function pelaksanaTransaksi(b) {
+  const ids = new Set(transaksiTercetak(b).map((t) => t.pelaksanaId));
+  return pelaksanaOf(b).filter((p) => ids.has(p.pegawaiId));
 }
 
 export function makOf(b) {
@@ -156,17 +177,24 @@ const subPerPelaksana = (d, pelaksana, code) =>
     code,
   }));
 
+/** Dokumen per pelaksana di Detail Transaksi; satu baris umum selama transaksinya belum diisi. */
+const subPerTransaksi = (d, orang, code) =>
+  orang.length
+    ? subPerPelaksana(d, orang, code)
+    : [{ key: d.key, docKey: d.key, label: d.label, code }];
+
 /**
  * Fase (kartu di halaman Detail & ringkasan "Progress Dokumen").
  * `isi` = sub-langkah form yang dibuka tombol aksi (query ?isi=).
  */
 export function lpjDetailStages(b) {
   const pelaksana = pelaksanaOf(b);
+  const bertransaksi = pelaksanaTransaksi(b);
 
   if (!isPerjadin(b)) {
     const npRincianSubItems = NP_RINCIAN_DOCS.flatMap((d) =>
-      d.perPelaksana
-        ? subPerPelaksana(d, pelaksana, 'SPTJM')
+      d.perTransaksi
+        ? subPerTransaksi(d, bertransaksi, 'SPTJM')
         : [{ key: d.key, docKey: d.key, label: d.label, code: NP_CODES[d.key] }],
     );
     return [
@@ -225,8 +253,8 @@ export function lpjDetailStages(b) {
   ];
   const lpjPackSubItems = ordered.flatMap((docKey) => {
     const d = LPJ_DOCS.find((x) => x.key === docKey);
-    return d.perPelaksana
-      ? subPerPelaksana(d, pelaksana, LPJ_CODES[d.key])
+    return d.perTransaksi
+      ? subPerTransaksi(d, bertransaksi, LPJ_CODES[d.key])
       : [{ key: d.key, docKey: d.key, label: d.label, code: LPJ_CODES[d.key] }];
   });
 

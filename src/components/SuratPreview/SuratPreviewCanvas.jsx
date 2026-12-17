@@ -83,6 +83,19 @@ const JABATAN_SP = {
 };
 const jabatanSP = (kategori) => JABATAN_SP[kategori] || JABATAN_SP.kepala;
 
+/**
+ * Penerima uang di Nota Dinas, Kwitansi, dan SPBy: penanggung jawab Surat Perintah
+ * (`penanggung_jawab`, format baku pegawai); tanpa itu pelaksana pertama di detail transaksi.
+ */
+const penerimaUang = (data) => {
+  if (data.penanggung_jawab) {
+    const [nama, nip] = data.penanggung_jawab.split('\n');
+    return { nama, nip: nip?.replace('NIP. ', '') || '[NIP]' };
+  }
+  const [nip, nama] = (data.detail_transaksi?.[0]?.pegawai || '').split(' - ');
+  return nama ? { nama, nip } : { nama: nip || '[NAMA PENERIMA]', nip: '[NIP]' };
+};
+
 const NAMA_BULAN = [
   'Januari',
   'Februari',
@@ -1071,11 +1084,8 @@ const Kwitansi = ({ data }) => {
       .replace(/,/g, '.');
   };
 
-  // Penerima HANYA ORANG PERTAMA sebagai perwakilan
-  const pegawaiPertama = data.detail_transaksi?.[0]?.pegawai || '[NAMA PENERIMA]';
-  const parts = pegawaiPertama.split(' - ');
-  const nipPenerima = parts[0] || '';
-  const namaPenerima = parts[1] || pegawaiPertama;
+  // Satu penerima sebagai perwakilan seluruh pelaksana
+  const { nama: namaPenerima, nip: nipPenerima } = penerimaUang(data);
 
   const namaPpk = data.pejabat_ppk?.split('\n')[0] || '[NAMA PPK]';
   const nipPpk = data.pejabat_ppk?.split('\n')[1]?.replace('NIP. ', '') || '[NIP PPK]';
@@ -1258,10 +1268,7 @@ const SuratPerintahBayar = ({ data }) => {
   const formatRupiah = (angka) =>
     new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0 }).format(angka);
 
-  const namaPenerimaFull = data.detail_transaksi?.[0]?.pegawai || '[NAMA PENERIMA]';
-  const partsPenerima = namaPenerimaFull.split(' - ');
-  const nipPenerima = partsPenerima[0] || '[NIP]';
-  const namaPenerima = partsPenerima[1] || namaPenerimaFull;
+  const { nama: namaPenerima, nip: nipPenerima } = penerimaUang(data);
 
   const ppkFull = data.pejabat_ppk || '[NAMA PPK]\nNIP. [NIP]';
   const namaPpk = ppkFull.split('\n')[0];
@@ -2878,7 +2885,8 @@ const LaporanKegiatan = ({ data }) => {
 
 // ─── LEMBAR VERIFIKASI PPK ────────────────────────────────────────────────────
 // Lembar Verifikasi berkas LPJ (LembarSheet purwarupa admin). `data.lembar` disusun modul LPJ
-// (dataLembar di lpj/utils/verifikasiLogic.js): { id, jenisTeks, meta, nom, rows, catatan }.
+// (dataLembar di lpj/utils/verifikasiLogic.js): { id, jenisTeks, meta, nom, rows,
+// catatan, nonPerjadin }.
 // Huruf standar PDF tidak punya tanda centang, jadi centang digambar dengan SVG.
 const LV_GARIS = '#1f2937';
 
@@ -2937,9 +2945,33 @@ const lvStyles = StyleSheet.create({
   catatanPpk: { minHeight: 46 },
   tebal: { fontFamily: 'Helvetica-Bold' },
   merah: { color: '#A62D2D', fontFamily: 'Helvetica-Bold' },
+  teksMerah: { color: '#A62D2D' },
   paraf: { flexDirection: 'row' },
   parafSel: { flex: 1, height: 74, padding: 6 },
   parafKiri: { borderRightWidth: 0.8, borderColor: LV_GARIS },
+  // Non-Perjadin: bingkai setinggi halaman, dua kotak paraf terpisah di kanan bawah
+  bingkaiPenuh: { minHeight: 750 },
+  parafKanan: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 'auto',
+    paddingTop: 24,
+    paddingRight: 48,
+    paddingBottom: 72,
+  },
+  parafKotak: {
+    width: 84,
+    height: 74,
+    marginLeft: 26,
+    borderWidth: 0.8,
+    borderColor: LV_GARIS,
+  },
+  parafLabel: {
+    paddingVertical: 4,
+    textAlign: 'center',
+    borderBottomWidth: 0.8,
+    borderColor: LV_GARIS,
+  },
   labelDaftar: { marginBottom: 3 },
   kaki: { marginTop: 6, fontSize: 7.5, color: '#6b7280' },
 });
@@ -2978,7 +3010,7 @@ const LembarVerifikasi = ({ data }) => {
   const rows = l.rows || [];
   return (
     <Page size="A4" style={lv.page}>
-      <View style={lv.bingkai}>
+      <View style={l.nonPerjadin ? [lv.bingkai, lv.bingkaiPenuh] : lv.bingkai}>
         <View style={lv.kepala}>
           <Text style={lv.judul}>{'LEMBAR\nVERIFIKASI'}</Text>
           <View style={lv.ppk}>
@@ -3030,11 +3062,21 @@ const LembarVerifikasi = ({ data }) => {
             <View style={lv.cCek} />
             <Text style={lv.cKet}>{nom.multi || nom.pok == null ? '' : lvRupiah(nom.pok)}</Text>
           </View>
+          {/* Baris SPP: semua kolomnya kosong untuk diisi tangan */}
+          <View style={lv.tr} wrap={false}>
+            <Text style={lv.cNo}>{rows.length + 2}</Text>
+            <Text style={lv.cDok}>SPP</Text>
+            <View style={lv.cCek} />
+            <View style={lv.cCek} />
+            <View style={lv.cKet} />
+          </View>
 
           <View style={lv.catatan} wrap={false}>
-            <Text>
+            <Text style={l.nonPerjadin ? lv.teksMerah : undefined}>
               Catatan Staf PPK:{' '}
-              <Text style={l.catatan === 'Lengkap' ? lv.tebal : lv.merah}>{l.catatan || ''}</Text>
+              <Text style={l.catatan === 'Lengkap' && !l.nonPerjadin ? lv.tebal : lv.merah}>
+                {l.catatan || ''}
+              </Text>
             </Text>
           </View>
           {nom.multi && (
@@ -3061,14 +3103,24 @@ const LembarVerifikasi = ({ data }) => {
           </View>
         </View>
 
-        <View style={lv.paraf} wrap={false}>
-          <View style={[lv.parafSel, lv.parafKiri]}>
-            <Text>Paraf PPK</Text>
+        {l.nonPerjadin ? (
+          <View style={lv.parafKanan} wrap={false}>
+            {['Paraf PPK', 'Paraf KPA'].map((label) => (
+              <View key={label} style={lv.parafKotak}>
+                <Text style={lv.parafLabel}>{label}</Text>
+              </View>
+            ))}
           </View>
-          <View style={lv.parafSel}>
-            <Text>Paraf KPA</Text>
+        ) : (
+          <View style={lv.paraf} wrap={false}>
+            <View style={[lv.parafSel, lv.parafKiri]}>
+              <Text>Paraf PPK</Text>
+            </View>
+            <View style={lv.parafSel}>
+              <Text>Paraf KPA</Text>
+            </View>
           </View>
-        </View>
+        )}
       </View>
       {l.id ? <Text style={lv.kaki}>{l.id}</Text> : null}
     </Page>
@@ -3186,17 +3238,13 @@ const NotaDinas = ({ data }) => {
     return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0 }).format(angka);
   };
 
-  // Ambil nama pertama dari list pegawai
-  const namaPenerima =
-    data.detail_transaksi?.[0]?.pegawai?.split(' - ')?.[1] ||
-    data.detail_transaksi?.[0]?.pegawai ||
-    '[NAMA PENERIMA]';
+  const { nama: namaPenerima } = penerimaUang(data);
 
-  // Penanda tangan: pelaksana pertama
-  const pelaksana = data.pegawai_list?.[0]?.split('\n') || [];
+  // Penanda tangan: penanggung jawab Surat Perintah; tanpa itu pelaksana pertama
+  const pelaksana = (data.penanggung_jawab || data.pegawai_list?.[0])?.split('\n') || [];
   const namaPelaksana = pelaksana[0] || '[NAMA PELAKSANA]';
   const nipPelaksana = pelaksana[1]?.replace('NIP. ', '') || '[NIP PELAKSANA]';
-  // "Dari": penerima (pelaksana pertama pada transaksi); tanpa transaksi: pelaksana pertama
+  // "Dari" = penerima; tanpa transaksi: penanda tangan
   const namaDari = data.detail_transaksi?.length ? namaPenerima : namaPelaksana;
 
   return (
