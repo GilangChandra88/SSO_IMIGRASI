@@ -1,12 +1,13 @@
 /**
  * MAK Setup (MakSetupPage purwarupa admin) untuk Keuangan: isi satu Versi MAK (`mak_node`) dalam
- * tampilan Rekap. Versi dibuat atau diperbarui dari Excel FA Detail SAKTI (Unggah Excel SAKTI), dan
+ * tampilan Rekap. Versi dibuat atau diperbarui dari Excel FA Detail SAKTI (halaman `MakUnggah`), dan
  * angkanya (pagu, realisasi, sisa) mengikuti SAKTI; realisasi LPJ di web tidak menguranginya.
  * Versi aktif + tanggal berlakunya menentukan MAK yang dipakai LPJ. Isi versi tetap bisa diperbaiki
- * manual (tambah/edit/hapus per baris, Import CSV); hasilnya ditandai Manual.
+ * manual (tambah/edit/hapus per baris); hasilnya ditandai Manual.
  * Hapus node lewat Function: node yang sudah dipakai realisasi dinonaktifkan, bukan dihapus.
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   FaCog,
   FaCopy,
@@ -15,7 +16,6 @@ import {
   FaFileExcel,
   FaPlus,
   FaTable,
-  FaUpload,
 } from 'react-icons/fa';
 import StrukturHierarki from '@/components/StrukturHierarki/StrukturHierarki';
 import { indeksHierarki } from '@/components/StrukturHierarki/hierarkiUtils';
@@ -25,25 +25,21 @@ import { PANJANG } from '@/utils/batas';
 import { keDate, tahunIni, tanggalIso } from '@/utils/nilai';
 import { pesanGalat } from '@/utils/pesanGalat';
 import { showToast } from '@/utils/toastStore';
-import { ADMIN, GOLD, NAVY, STATUS, T } from '@/utils/uiTokens';
+import { ADMIN, GOLD, NAVY, T } from '@/utils/uiTokens';
 import { LABEL_TINGKAT, versiPada } from '../../makPohon';
 import { useDipa } from '../../useDipa';
 import { useDaftarVersiMak, useNodeVersi } from '../../useVersiMak';
 import IsianRealisasi from '../components/IsianRealisasi';
 import KartuDipa from '../components/KartuDipa';
 import MakCopyModal from '../components/MakCopyModal';
-import MakImportModal from '../components/MakImportModal';
 import MakRekap from '../components/MakRekap';
-import ModalUnggahSakti from '../components/ModalUnggahSakti';
 import ModalVersi from '../components/ModalVersi';
 import { HALAMAN } from '../kelas';
 import {
   aturVersiMak,
   hapusNodeMak,
-  idNodeBaru,
   isiVersi,
   simpanDipa,
-  simpanImport,
   simpanVersiMak,
   tambahNode,
   ubahNode,
@@ -55,9 +51,7 @@ import {
   buatAgregat,
   formatTanggalID,
   namaPeriode,
-  rencanaImportCsv,
   statusVersi,
-  templateCsvMak,
 } from '../utils/makUtils';
 
 const MAK_BTN =
@@ -71,15 +65,15 @@ const galatPengguna = (pesan) => Object.assign(new Error(pesan), { pesan });
 export default function MakSetup() {
   const { currentUser, isSuperAdmin } = useAuth();
   const uid = currentUser?.uid || '';
-  const [tahun, setTahun] = useState(tahunIni);
-  const [tahunTeks, setTahunTeks] = useState(() => String(tahunIni()));
-  const [versiPilihan, setVersiPilihan] = useState(''); // '' = versi yang dipakai hari ini
+  const navigate = useNavigate();
+  // Kembali dari halaman Unggah Excel SAKTI: { tahun, versiId } yang dibuka lagi
+  const { state: buka } = useLocation();
+  const [tahun, setTahun] = useState(() => buka?.tahun || tahunIni());
+  const [tahunTeks, setTahunTeks] = useState(() => String(tahun));
+  const [versiPilihan, setVersiPilihan] = useState(buka?.versiId || ''); // '' = versi yang dipakai hari ini
   const [modalVersi, setModalVersi] = useState(null); // null | 'atur' | 'baru'
   const [copyOpen, setCopyOpen] = useState(false);
-  const [unggahOpen, setUnggahOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   const [sibuk, setSibuk] = useState(false);
-  const fileInputRef = useRef(null);
 
   const { daftar, memuat: memuatVersi } = useDaftarVersiMak(tahun);
   const berlaku = versiPada(daftar, tanggalIso());
@@ -117,7 +111,7 @@ export default function MakSetup() {
     const t = Number(teks);
     if (/^\d{4}$/.test(teks) && t >= TAHUN_MIN && t <= TAHUN_MAKS) setTahun(t);
   };
-  /** Buka versi tertentu (hasil unggah/copy bisa di tahun lain). */
+  /** Buka versi tertentu (hasil copy bisa di tahun lain). */
   const bukaVersi = (keTahun, versiId) => {
     setTahun(keTahun);
     setTahunTeks(String(keTahun));
@@ -218,6 +212,10 @@ export default function MakSetup() {
   const copyVersi = ({ tahun: ke, nama, berlakuMulai }) =>
     jalankan(async () => {
       const isi = isiVersi(nodes, versi.id, { denganRealisasi: ke === tahun });
+      if (!isi.length) {
+        showToast(`${versi.nama} belum berisi data aktif, jadi tidak ada yang disalin.`, 'error');
+        return;
+      }
       const hasil = await simpanVersiMak({
         mode: 'baru',
         tahunAnggaran: ke,
@@ -229,48 +227,6 @@ export default function MakSetup() {
       bukaVersi(ke, hasil.versiId);
       showToast(`${isi.length} data disalin ke ${nama} (${ke}).`);
     }, 'Gagal menyalin versi.');
-
-  // ─── Import CSV ───────────────────────────────────────────────────────────
-  const downloadTemplate = () => {
-    const url = URL.createObjectURL(
-      new Blob([templateCsvMak(tahun)], { type: 'text/csv;charset=utf-8;' }),
-    );
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Template_Import_MAK_${tahun}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showToast('Template CSV berhasil diunduh.');
-  };
-
-  const prosesImport = async () => {
-    const file = fileInputRef.current?.files?.[0];
-    if (!file) {
-      showToast('Pilih file CSV terlebih dahulu.', 'error');
-      return;
-    }
-    setSibuk(true);
-    try {
-      let rencana;
-      try {
-        rencana = rencanaImportCsv(nodes, await file.text(), idNodeBaru, versi);
-      } catch (err) {
-        showToast(`Gagal import: ${err.message}`, 'error');
-        return;
-      }
-      await simpanImport(rencana, uid);
-      setImportOpen(false);
-      showToast(
-        `Import CSV berhasil: ${rencana.baru.length} data baru, ${rencana.ubah.length} Item diperbarui (pagu/realisasi).`,
-      );
-    } catch (err) {
-      showToast(pesanGalat(err, 'Gagal menyimpan hasil import.'), 'error');
-    } finally {
-      setSibuk(false);
-    }
-  };
 
   const simpanDataDipa = async (data) => {
     try {
@@ -287,7 +243,7 @@ export default function MakSetup() {
     <button
       type="button"
       className={`${MAK_BTN} border-transparent cursor-pointer text-white disabled:opacity-55 disabled:cursor-not-allowed ${NAVY.bg} ${NAVY.hoverBg}`}
-      onClick={() => setUnggahOpen(true)}
+      onClick={() => navigate('unggah', { state: { tahun, versiId: versi?.id || '' } })}
     >
       <FaFileExcel size={11} />
       Unggah Excel SAKTI
@@ -296,15 +252,6 @@ export default function MakSetup() {
   const slotToolbar = () => (
     <div className="flex flex-wrap items-center gap-2 min-w-0 sm:shrink-0">
       {tombolUnggah}
-      <button
-        type="button"
-        className={`${MAK_BTN} cursor-pointer hover:brightness-95 disabled:opacity-55 disabled:cursor-not-allowed ${STATUS.infoBg} ${STATUS.infoInk} ${STATUS.infoBorder}`}
-        onClick={() => setImportOpen(true)}
-        disabled={!terbuka}
-      >
-        <FaUpload size={11} />
-        Import CSV
-      </button>
       <button
         type="button"
         className={`${MAK_BTN} cursor-pointer hover:brightness-95 ${GOLD.tintBg} ${GOLD.strongText} ${GOLD.strongBorder}`}
@@ -496,18 +443,6 @@ export default function MakSetup() {
         )}
       </section>
 
-      {unggahOpen && (
-        <ModalUnggahSakti
-          versiAwalId={versi?.id || ''}
-          isSuperAdmin={isSuperAdmin}
-          onClose={() => setUnggahOpen(false)}
-          onSelesai={(hasil) => {
-            setUnggahOpen(false);
-            bukaVersi(hasil.tahun, hasil.versiId);
-            showToast(hasil.pesan);
-          }}
-        />
-      )}
       {modalVersi && (
         <ModalVersi
           versi={modalVersi === 'atur' ? versi : null}
@@ -526,16 +461,6 @@ export default function MakSetup() {
           tahunMaks={TAHUN_MAKS}
           onClose={() => setCopyOpen(false)}
           onSubmit={copyVersi}
-          sibuk={sibuk}
-        />
-      )}
-      {importOpen && (
-        <MakImportModal
-          namaVersi={versi?.nama || ''}
-          fileInputRef={fileInputRef}
-          onClose={() => setImportOpen(false)}
-          onDownloadTemplate={downloadTemplate}
-          onSubmit={prosesImport}
           sibuk={sibuk}
         />
       )}

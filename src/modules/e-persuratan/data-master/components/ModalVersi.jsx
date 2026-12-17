@@ -55,7 +55,7 @@ export default function ModalVersi({ versi, tahun, daftar, sibuk, onClose, onSim
         </div>
         <p className={ADMIN.modalSub}>
           Tahun anggaran {tahun}.
-          {!versi && ' Isinya ditambahkan manual atau lewat Import CSV setelah versi dibuat.'}
+          {!versi && ' Isinya ditambahkan manual atau dari Excel SAKTI setelah versi dibuat.'}
         </p>
         <IsianVersi nilai={isian} ubah={setIsian} tahun={tahun} fokus={!versi} />
         {versi?.berlakuMulai && !isian.aktif && !aktifLain && (

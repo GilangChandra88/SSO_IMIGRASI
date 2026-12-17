@@ -24,15 +24,22 @@ function beritahuSemua(e) {
 
 function mulai(e) {
   e.keadaan = { data: e.keadaan.data, memuat: true, galat: null };
+  let dariServer = false;
   e.berhenti = pantau(
     e.buatSumber(),
     (snap) => {
+      if (e.utuh) {
+        if (!dariServer && snap.metadata.fromCache) return; // baru sebagian isi dari cache
+        if (dariServer && !snap.docChanges().length) return; // hanya metadata
+        dariServer = true;
+      }
       e.keadaan = { data: e.ubah(snap), memuat: false, galat: null };
       beritahuSemua(e);
     },
     {
       pesan: e.pesan,
       diam: e.diam,
+      denganMeta: e.utuh,
       onGalat: (err) => {
         e.berhenti = null; // Firestore menghentikan listener setelah galat; pemakai baru memulai ulang
         e.keadaan = { data: e.keadaan.data, memuat: false, galat: err };
@@ -66,13 +73,15 @@ export function hentikanPantau(awalan) {
  * @param {string|null} kunci  identitas kueri; null = belum siap (mis. belum login / tahun belum dipilih)
  * @param {() => import('firebase/firestore').Query | import('firebase/firestore').DocumentReference} buatSumber
  *   dipanggil saat listener dibuat; harus menghasilkan kueri yang sama untuk kunci yang sama
- * @param {{ ubah?: (snap) => any, tahanMs?: number, pesan?: string, diam?: boolean }} [opsi]
+ * @param {{ ubah?: (snap) => any, tahanMs?: number, pesan?: string, diam?: boolean, utuh?: boolean }} [opsi]
+ *   utuh: true (khusus kueri) = tetap `memuat` sampai jawaban server tiba. Tanpa ini Firestore bisa
+ *   memberi hasil SEBAGIAN lebih dulu bila sebagian dokumennya sudah dibaca kueri lain
  * @returns {{ data: any, memuat: boolean, galat: Error|null }}
  */
 export function usePantauBersama(
   kunci,
   buatSumber,
-  { ubah = ubahBawaan, tahanMs = 60_000, pesan, diam = false } = {},
+  { ubah = ubahBawaan, tahanMs = 60_000, pesan, diam = false, utuh = false } = {},
 ) {
   const subscribe = useCallback(
     (beritahu) => {
@@ -80,7 +89,7 @@ export function usePantauBersama(
       let e = entri.get(kunci);
       if (!e) {
         e = { keadaan: MEMUAT, pemakai: new Set(), berhenti: null, timer: null };
-        Object.assign(e, { buatSumber, ubah, tahanMs, pesan, diam });
+        Object.assign(e, { buatSumber, ubah, tahanMs, pesan, diam, utuh });
         entri.set(kunci, e);
       }
       clearTimeout(e.timer);

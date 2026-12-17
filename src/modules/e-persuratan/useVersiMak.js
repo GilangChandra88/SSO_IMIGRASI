@@ -1,7 +1,8 @@
 /**
  * Versi MAK (`mak_node`, docs/skema-database.md §5.3) untuk MAK Setup, form LPJ, dan verifikasi:
  * daftar versi satu tahun anggaran (node akar saja) dan pohon satu versi (≤5.000 node). Keduanya
- * dibaca SATU kali per sesi lewat listener bersama.
+ * dibaca SATU kali per sesi lewat listener bersama, dan baru dianggap selesai dimuat setelah jawaban
+ * server tiba (`utuh`): baris akar versi sudah ada di cache dari kueri daftar versi.
  */
 import { useMemo } from 'react';
 import { collection, limit, query, where } from 'firebase/firestore';
@@ -28,7 +29,7 @@ export function useDaftarVersiMak(tahunAnggaran) {
         where('tingkat', '==', 'tahun'),
         limit(LIMIT_KUERI.makVersi),
       ),
-    { tahanMs: Infinity, pesan: 'Gagal memuat versi MAK.' },
+    { tahanMs: Infinity, pesan: 'Gagal memuat versi MAK.', utuh: true },
   );
   return useMemo(() => {
     // Versi tanpa versiId = data lama yang belum disesuaikan skrip pasangVersiMak
@@ -54,7 +55,7 @@ export function useNodeVersi(versiId) {
         where('versiId', '==', id),
         limit(LIMIT_KUERI.makNode),
       ),
-    { tahanMs: Infinity, pesan: 'Gagal memuat data MAK.' },
+    { tahanMs: Infinity, pesan: 'Gagal memuat data MAK.', utuh: true },
   );
   return useMemo(() => {
     const nodes = data || [];

@@ -16,7 +16,7 @@ import TransisiHalaman from './TransisiHalaman';
 import { Dashboard } from './dashboard';
 import { NomorSuratKanim } from './surat-keluar';
 import { LPJPage, ArsipPage, VerifikasiPage } from './lpj';
-import { MakSetup, MakHistory } from './data-master';
+import { MakSetup, MakUnggah, MakHistory } from './data-master';
 import { ScannerPage } from './scanner';
 
 const BRAND = {
@@ -126,7 +126,7 @@ export default function AppModule() {
             <Link
               to="/e-persuratan/mak-setup"
               title="MAK Setup"
-              className={navItemClass(path === '/e-persuratan/mak-setup')}
+              className={navItemClass(isActive('/e-persuratan/mak-setup'))}
             >
               <FaSitemap size={16} className="shrink-0" />
               <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>MAK Setup</span>
@@ -208,6 +208,15 @@ export default function AppModule() {
             element={
               <ProtectedRoute requireRole="keuangan">
                 <MakSetup />
+              </ProtectedRoute>
+            }
+          />
+          {/* Tanpa menu sendiri: dibuka dari tombol Unggah Excel SAKTI di MAK Setup */}
+          <Route
+            path="/mak-setup/unggah"
+            element={
+              <ProtectedRoute requireRole="keuangan">
+                <MakUnggah />
               </ProtectedRoute>
             }
           />

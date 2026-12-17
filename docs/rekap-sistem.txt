@@ -111,7 +111,7 @@ B6. Nomor Surat (semua pegawai): nomor terbit lewat Function, format
     <kode bertingkat>-<urut 4 digit>, urut ulang tiap tahun; register, riwayat,
     hierarki kode, pengaturan nomor terakhir (wajib alasan).
 B7. MAK Setup & History MAK (Keuangan): pohon anggaran Tahun > Program > ... > Item
-    per tahun anggaran, pagu, sisa awal, DIPA, salin tahun, impor CSV; rekap
+    per tahun anggaran, pagu, sisa awal, DIPA, salin versi, unggah Excel SAKTI; rekap
     realisasi per bulan (ditulis Function).
 B8. Scanner: pindai dokumen lewat Agen Scanner lokal (NAPS2, 127.0.0.1:47800) atau
     impor berkas; kanvas halaman, putar, hapus, OCR, ekspor PDF.
