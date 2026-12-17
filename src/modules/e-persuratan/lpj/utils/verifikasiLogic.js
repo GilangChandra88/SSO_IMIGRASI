@@ -458,7 +458,7 @@ export function dataLembar(berkas, { mak, pejabat, verifikasi, unitPegawai } = {
   const pelaksana = pelaksanaOf(berkas).map((p) => p.nama);
   return {
     id: lpjIdOf(berkas),
-    jenisTeks: perjadin ? 'PERJALANAN DINAS' : 'KEGIATAN NON-PERJADIN',
+    jenisTeks: perjadin ? 'PERJALANAN DINAS' : 'GANTI UANG PERSEDIAAN',
     meta: [
       [
         ['Biro/ Divisi', 'Sub Bagian Tata Usaha'],
@@ -476,8 +476,6 @@ export function dataLembar(berkas, { mak, pejabat, verifikasi, unitPegawai } = {
     ],
     nom,
     rows: barisLembar(berkas, docs, verif),
-    // Format kantor Non-Perjadin: catatan merah, kotak paraf di kanan bawah
-    nonPerjadin: !perjadin,
     catatan: catatanLembar(docs, verif),
   };
 }
