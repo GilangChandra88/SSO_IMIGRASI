@@ -6,7 +6,6 @@
  */
 
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
-const { Timestamp } = require('firebase-admin/firestore');
 const {
   HttpsError,
   FieldValue,
@@ -17,29 +16,24 @@ const {
   wajibPeran,
   idSah,
   teksSah,
-  waktuWita,
   catatLog,
   jejakUbah,
 } = require('./umum');
 const { callable } = require('./jejak');
 const { ubahRekap } = require('./rekap');
-
-const BATAS_BATCH = 450;
-const BATAS_NODE = 5000;
-const NODE_PER_SIMPANAN = 400; // node per dokumen mak_perubahan/{id}/simpanan (jauh di bawah 1 MB)
-
-const potong = (daftar, n) =>
-  Array.from({ length: Math.ceil(daftar.length / n) }, (_, i) => daftar.slice(i * n, i * n + n));
-
-/** Anggaran lebih dari setahun lalu hanya diubah Super Admin (sama dengan firestore.rules). */
-function wajibTahunTerbuka(p, tahunAnggaran) {
-  if (!(tahunAnggaran >= Number(waktuWita().tahun) - 1 || superadmin(p))) {
-    throw new HttpsError(
-      'permission-denied',
-      'Anggaran lebih dari setahun lalu hanya bisa diubah Super Admin.',
-    );
-  }
-}
+const { nodeVersi } = require('./makPohon');
+const {
+  BATAS_BATCH,
+  BATAS_NODE,
+  NODE_PER_SIMPANAN,
+  potong,
+  tulisBertahap,
+  wajibTahunTerbuka,
+  kolPerubahan,
+  capFungsi,
+  kunciCap,
+  dataPerubahan,
+} = require('./makPerubahan');
 
 // ─── Riwayat perubahan (mak_perubahan) ──────────────────────────────────────
 
@@ -48,64 +42,18 @@ const isiBidang = {
   nama: (d) => d.nama || '',
   aktif: (d) => d.aktif !== false,
   pagu: (d) => d.pagu || 0,
-  realisasiAwal: (d) => d.realisasiAwal || 0,
+  realisasiLalu: (d) => d.realisasiLalu || 0,
+  realisasiIni: (d) => d.realisasiIni || 0,
 };
 
-/**
- * Selisih dua keadaan node yang dicatat di riwayat (hanya bidang yang berubah; null bila tidak ada).
- * Pagu dan realisasiAwal selalu dicatat berpasangan: Sisa Awal = pagu − realisasiAwal.
- */
+/** Selisih dua keadaan node yang dicatat di riwayat (hanya bidang yang berubah; null bila tidak ada). */
 function selisihNode(sebelum, sesudah) {
   const bidang = Object.keys(isiBidang).filter(
     (k) => isiBidang[k](sebelum) !== isiBidang[k](sesudah),
   );
   if (!bidang.length) return null;
-  if (bidang.includes('pagu') || bidang.includes('realisasiAwal')) {
-    bidang.push('pagu', 'realisasiAwal');
-  }
-  const ambil = (d) => Object.fromEntries([...new Set(bidang)].map((k) => [k, isiBidang[k](d)]));
+  const ambil = (d) => Object.fromEntries(bidang.map((k) => [k, isiBidang[k](d)]));
   return { sebelum: ambil(sebelum), sesudah: ambil(sesudah) };
-}
-
-/**
- * Cap waktu penulisan node oleh Function. Function mencatat riwayatnya sendiri dengan ID dari cap
- * ini; pemicu `diMakNodeDitulis` melewati perubahan yang capnya sudah punya catatan.
- */
-function capFungsi(uid) {
-  const pada = Timestamp.fromMillis(Date.now());
-  return { pada, kunci: `fn_${pada.toMillis()}_${uid}` };
-}
-const kunciCap = (d) =>
-  typeof d.diubahPada?.toMillis === 'function'
-    ? `fn_${d.diubahPada.toMillis()}_${d.diubahOleh || ''}`
-    : '';
-
-const kolPerubahan = () => db.collection(KOLEKSI.makPerubahan);
-
-/** Satu dokumen riwayat. `node` = data node (sesudah berubah, atau sebelum dihapus). */
-function dataPerubahan({ jenis, nodeId, node, induk = null, oleh, pada, ...lain }) {
-  return {
-    tahunAnggaran: node.tahunAnggaran,
-    jenis,
-    nodeId,
-    tingkat: node.tingkat,
-    jumlahNode: 1,
-    salinan: {
-      kode: node.kode || '',
-      nama: node.nama || '',
-      indukKode: induk?.kode || '',
-      indukNama: induk?.nama || '',
-    },
-    sebelum: null,
-    sesudah: null,
-    dariPerubahan: '',
-    status: 'aktif',
-    diurungkanPada: null,
-    diurungkanOleh: '',
-    dibuatPada: pada || FieldValue.serverTimestamp(),
-    dibuatOleh: oleh,
-    ...lain,
-  };
 }
 
 async function bacaInduk(node) {
@@ -126,6 +74,10 @@ exports.hapusNodeMak = callable('hapusNodeMak', async (req) => {
   const akar = await db.collection(KOLEKSI.makNode).doc(nodeId).get();
   if (!akar.exists) throw new HttpsError('not-found', 'Node MAK tidak ditemukan.');
   wajibTahunTerbuka(p, akar.get('tahunAnggaran'));
+  const versi = akar.get('tingkat') === 'tahun';
+  if (versi && akar.get('berlakuMulai')) {
+    throw new HttpsError('failed-precondition', 'Nonaktifkan versi MAK ini dulu sebelum dihapus.');
+  }
 
   // Turunan dikumpulkan per tingkat lewat kueri anak (indukId unik per node)
   const semua = [akar];
@@ -154,6 +106,13 @@ exports.hapusNodeMak = callable('hapusNodeMak', async (req) => {
       dipakai = true;
       break;
     }
+  }
+
+  if (versi && dipakai) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Versi MAK ini sudah dipakai realisasi LPJ, jadi tidak bisa dihapus. Cukup dinonaktifkan.',
+    );
   }
 
   // Simpanan ditulis SEBELUM node diubah: tidak pernah ada penghapusan tanpa cadangannya
@@ -265,16 +224,6 @@ async function urungkanHapus(p, ref, c) {
     if (akar.data.indukId && !(await kolNode.doc(akar.data.indukId).get()).exists) {
       throw gagalUrung('Tingkat di atasnya sudah dihapus. Urungkan penghapusan itu dulu.');
     }
-    if (akar.data.tingkat === 'tahun') {
-      const lain = await kolNode
-        .where('tahunAnggaran', '==', c.tahunAnggaran)
-        .where('tingkat', '==', 'tahun')
-        .limit(2)
-        .get();
-      if (lain.docs.some((d) => d.id !== akar.id)) {
-        throw gagalUrung(`Struktur MAK ${c.tahunAnggaran} yang baru sudah dibuat.`);
-      }
-    }
   }
 
   const cap = capFungsi(p.uid);
@@ -306,17 +255,87 @@ async function urungkanHapus(p, ref, c) {
       }),
       salinan: c.salinan,
     });
-  for (const kelompok of potong(ops, BATAS_BATCH)) {
-    const batch = db.batch();
-    kelompok.forEach((op) => op(batch));
-    await batch.commit();
-  }
+  await tulisBertahap(ops);
   await ref.update({ status: 'diurungkan', diurungkanPada: cap.pada, diurungkanOleh: p.uid });
   await catatLog(null, {
     modul: 'mak',
     aksi: 'urungkanHapusNode',
     target: `${KOLEKSI.makNode}/${c.nodeId}`,
     nilaiBaru: { kode: c.salinan.kode, nama: c.salinan.nama, jumlahNode: ops.length },
+    oleh: p.uid,
+  });
+  return ops.length;
+}
+
+/**
+ * Urungkan "Timpa versi" dari unggahan SAKTI: isi node kembali seperti sebelum unggahan. Data yang
+ * ditambahkan unggahan itu dihapus, atau dinonaktifkan bila sudah dipakai realisasi. Ditolak bila isi
+ * versi sudah berubah lagi setelahnya (edit manual atau unggahan berikutnya).
+ */
+async function urungkanUnggah(p, ref, c) {
+  const kolNode = db.collection(KOLEKSI.makNode);
+  const dok = (await ref.collection('simpanan').get()).docs;
+  const simpanan = dok.flatMap((d) => d.get('nodes') || []);
+  const idBaru = dok.flatMap((d) => d.get('idBaru') || []);
+  const akar = simpanan.find((n) => n.id === c.nodeId);
+  if (!akar) throw gagalUrung('Simpanan data ini tidak ditemukan.');
+  const kini = new Map((await nodeVersi(c.nodeId)).map((n) => [n.id, n]));
+  if (!kini.has(c.nodeId)) {
+    throw gagalUrung('Versi MAK ini sudah dihapus. Urungkan penghapusan itu dulu.');
+  }
+  const batas = c.dibuatPada.toMillis();
+  if ([...kini.values()].some((n) => n.id !== c.nodeId && n.diubahPada?.toMillis?.() > batas)) {
+    throw gagalUrung(
+      'Isi versi ini sudah diubah lagi setelah unggahan itu. Urungkan perubahan terbaru dulu.',
+    );
+  }
+  const dipakai = new Set();
+  for (const ids of potong(idBaru, 30)) {
+    const q = await db.collection(KOLEKSI.makRealisasi).where('itemNodeId', 'in', ids).get();
+    q.docs.forEach((d) => {
+      // Item terpakai beserta seluruh induknya tetap ada
+      for (let n = kini.get(d.get('itemNodeId')); n; n = kini.get(n.indukId)) dipakai.add(n.id);
+    });
+  }
+
+  const cap = capFungsi(p.uid);
+  const jejak = { diubahPada: cap.pada, diubahOleh: p.uid };
+  const ops = [];
+  simpanan.forEach(({ id, data }) => {
+    if (id === c.nodeId || !kini.has(id)) return;
+    ops.push((b) => b.set(kolNode.doc(id), { ...data, ...jejak }));
+  });
+  idBaru.forEach((id) => {
+    if (!kini.has(id)) return;
+    ops.push((b) =>
+      dipakai.has(id)
+        ? b.update(kolNode.doc(id), { aktif: false, ...jejak })
+        : b.delete(kolNode.doc(id)),
+    );
+  });
+  ops.push((b) => b.update(kolNode.doc(c.nodeId), { sumber: akar.data.sumber ?? null, ...jejak }));
+
+  await kolPerubahan()
+    .doc(cap.kunci)
+    .create({
+      ...dataPerubahan({
+        jenis: 'pulih',
+        nodeId: c.nodeId,
+        node: akar.data,
+        jumlahNode: ops.length,
+        dariPerubahan: ref.id,
+        oleh: p.uid,
+        pada: cap.pada,
+      }),
+      salinan: c.salinan,
+    });
+  await tulisBertahap(ops);
+  await ref.update({ status: 'diurungkan', diurungkanPada: cap.pada, diurungkanOleh: p.uid });
+  await catatLog(null, {
+    modul: 'mak',
+    aksi: 'urungkanTimpaVersi',
+    target: `${KOLEKSI.makNode}/${c.nodeId}`,
+    nilaiBaru: { nama: c.salinan.nama, jumlahNode: ops.length },
     oleh: p.uid,
   });
   return ops.length;
@@ -337,9 +356,8 @@ exports.urungkanPerubahanMak = callable('urungkanPerubahanMak', async (req) => {
   if (c.jenis === 'pulih') {
     throw gagalUrung('Pemulihan tidak bisa diurungkan. Hapus lagi datanya lewat MAK Setup.');
   }
-  return {
-    jumlah: c.jenis === 'ubah' ? await urungkanUbah(p, ref) : await urungkanHapus(p, ref, c),
-  };
+  const urungkan = { ubah: urungkanUbah, unggah: urungkanUnggah }[c.jenis] || urungkanHapus;
+  return { jumlah: await urungkan(p, ref, c) };
 });
 
 /** Ubah status satu realisasi + rekapnya dalam satu transaksi. */
@@ -426,21 +444,24 @@ exports.pulihkanRealisasi = callable('pulihkanRealisasi', async (req) => {
 });
 
 /**
- * Riwayat perubahan node (kode, nama, pagu, Sisa Awal, aktif) ke mak_perubahan untuk History MAK,
- * serta jejak revisi pagu dan realisasi di luar aplikasi (`realisasiAwal`, diisi sebagai Sisa Awal)
- * Item ke sistem_log. Penghapusan & pengurungan dicatat Function-nya sendiri; pembuatan node tidak
- * dicatat (Import CSV/Copy Tahun bisa ribuan).
+ * Riwayat perubahan node (kode, nama, pagu, realisasi, aktif) ke mak_perubahan untuk History MAK,
+ * serta jejak koreksi manual pagu & realisasi Item ke sistem_log. Penulisan oleh Function (unggahan
+ * SAKTI, hapus, urungkan) dicatat Function-nya sendiri; pembuatan node tidak dicatat (bisa ribuan).
  */
 exports.diMakNodeDitulis = onDocumentWritten(`${KOLEKSI.makNode}/{nodeId}`, async (event) => {
   const sebelum = event.data?.before?.exists ? event.data.before.data() : null;
   const sesudah = event.data?.after?.exists ? event.data.after.data() : null;
   if (!sebelum || !sesudah) return;
+  if (!sebelum.versiId) return; // penyesuaian struktur oleh skrip pasangVersiMak, bukan perubahan isi
 
   const selisih = selisihNode(sebelum, sesudah);
   if (!selisih) return;
   const cap = kunciCap(sesudah);
-  const olehFungsi = cap ? (await kolPerubahan().doc(cap).get()).exists : false;
-  if (!olehFungsi) {
+  const catatanFungsi = cap ? await kolPerubahan().doc(cap).get() : null;
+  if (catatanFungsi?.exists) {
+    // Unggahan SAKTI mengubah ratusan node sekaligus: cukup satu catatan dari Function-nya
+    if (catatanFungsi.get('jenis') !== 'ubah') return;
+  } else {
     await kolPerubahan()
       .doc(event.id)
       .create(
@@ -460,16 +481,20 @@ exports.diMakNodeDitulis = onDocumentWritten(`${KOLEKSI.makNode}/{nodeId}`, asyn
   }
 
   if (sesudah.tingkat !== 'item') return;
-  const awal = (d) => d.realisasiAwal || 0;
-  const paguBerubah = sebelum.pagu !== sesudah.pagu;
-  if (!paguBerubah && awal(sebelum) === awal(sesudah)) return;
+  const angka = (d) => ({
+    pagu: d.pagu || 0,
+    realisasiLalu: d.realisasiLalu || 0,
+    realisasiIni: d.realisasiIni || 0,
+  });
+  const [lama, baru] = [angka(sebelum), angka(sesudah)];
+  if (Object.keys(lama).every((k) => lama[k] === baru[k])) return;
   await catatLog(null, {
     id: event.id, // pemicu bisa terkirim ulang: ID tetap mencegah entri ganda
     modul: 'mak',
-    aksi: paguBerubah ? 'ubahPagu' : 'ubahRealisasiAwal',
+    aksi: lama.pagu !== baru.pagu ? 'ubahPagu' : 'ubahRealisasiMak',
     target: `${KOLEKSI.makNode}/${event.params.nodeId}`,
-    nilaiLama: { pagu: sebelum.pagu, realisasiAwal: awal(sebelum) },
-    nilaiBaru: { pagu: sesudah.pagu, realisasiAwal: awal(sesudah) },
+    nilaiLama: lama,
+    nilaiBaru: baru,
     oleh: sesudah.diubahOleh || '',
   });
 });

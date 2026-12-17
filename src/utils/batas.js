@@ -28,6 +28,7 @@ export const PANJANG = Object.freeze({
   alasanBatal: 300,
   kodeMak: 40,
   namaMak: 300,
+  namaVersiMak: 80,
   nomorDipa: 120,
   nomorKwitansi: 60, // no. kwitansi SAKTI (keuangan/status.sakti)
   kodeSurat: 20,
@@ -83,7 +84,8 @@ export const LIMIT_KUERI = Object.freeze({
   perubahanMak: 100, // mak_perubahan per tahun anggaran (History MAK)
   nomorSurat: 100,
   kodeSurat: 2000,
-  makNode: 5000,
+  makNode: 5000, // node satu versi MAK
+  makVersi: 100, // versi MAK per tahun anggaran
   pegawaiRingkas: 500,
   masterPegawai: 200, // pangkat, jabatan, unit kerja, pejabat
   kontakPegawai: 500,

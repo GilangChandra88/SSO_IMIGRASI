@@ -162,7 +162,8 @@ cek('Super Admin membuat dokumen pegawai (lolos rules)', r.ok, await r.text());
 
 // 3. trigger pegawai_ringkas + ultahMd + thumbnail foto pertama
 let ringkas;
-for (let i = 0; i < 30 && !ringkas; i++) {
+// Sampai 90 detik: setelah uji-lpj, pemicu ini mengantre di belakang ratusan pemicu pengosongan data
+for (let i = 0; i < 180 && !ringkas; i++) {
   await tunggu(500);
   const x = await fetch(`${FS}/pegawai_ringkas/pSiti`, {
     headers: { Authorization: 'Bearer owner' },

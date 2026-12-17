@@ -7,7 +7,8 @@ import { formatTanggalID } from '../utils/makUtils';
 
 /**
  * DIPA tahun anggaran terpilih (`mak_dipa/{tahun}`): nomor & tanggal, satu sumber teks DIPA untuk
- * form surat/LPJ dan template PDF. Baru bisa diisi setelah node Tahun dibuat.
+ * form LPJ dan template PDF. Satu per tahun anggaran (sama untuk semua versi MAK), dan baru bisa diisi
+ * setelah ada versi MAK.
  */
 export default function KartuDipa({ tahun, tahunNodeId, dipa, bolehUbah, onSimpan }) {
   const [isian, setIsian] = useState(null); // null = tidak sedang menyunting
@@ -38,7 +39,7 @@ export default function KartuDipa({ tahun, tahunNodeId, dipa, bolehUbah, onSimpa
           <span className={`text-[12.5px] font-bold ${T.ink}`}>DIPA {tahun}</span>
         ) : !tahunNodeId ? (
           <span className={`text-[12.5px] ${T.inkMuted}`}>
-            DIPA {tahun}: buat node Tahun {tahun} dulu untuk mengisi nomor DIPA.
+            DIPA {tahun}: buat atau unggah versi MAK {tahun} dulu untuk mengisi nomor DIPA.
           </span>
         ) : dipa ? (
           <span className={`text-[12.5px] min-w-0 ${T.ink2}`}>

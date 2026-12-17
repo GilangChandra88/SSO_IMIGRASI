@@ -268,37 +268,44 @@ async function utama() {
   );
   batch.create(baru('pegawai_kegiatan'), kegiatan('Senam Pagi Bersama', 'senam', 0, '07:00', 'Halaman Kantor'));
 
-  // ── MAK tahun berjalan: Tahun > Program > ... > Akun > Item (pagu hanya di Item) ──
+  // ── MAK tahun berjalan: Versi MAK > Program > ... > Akun > Item (pagu hanya di Item) ──
+  let versiId = '';
   const mak = (tingkat, induk, kode, nama, pagu = 0, urutan = 0) => {
     const ref = baru('mak_node');
+    if (tingkat === 'tahun') versiId = ref.id;
     batch.create(ref, {
       tahunAnggaran: T,
+      versiId,
       tingkat,
       kode,
       nama,
       indukId: induk ? induk.id : null,
       pagu,
+      ...(tingkat === 'tahun'
+        ? { berlakuMulai: `${T}-01-01`, diaktifkanPada: Timestamp.now(), sumber: null }
+        : { diubahManual: false }),
+      ...(tingkat === 'item' ? { lockPagu: 0, realisasiLalu: 0, realisasiIni: 0 } : {}),
       aktif: true,
       urutan,
       ...jejak(uid.keuangan),
     });
     return ref;
   };
-  const tahun = mak('tahun', null, '', String(T));
+  const tahun = mak('tahun', null, '', 'Versi 1');
   const program = mak('program', tahun, 'WA', 'Program Dukungan Manajemen (contoh)');
   const keg = mak('kegiatan', program, '0000', 'Dukungan Manajemen dan Pelaksanaan Tugas Teknis (contoh)');
   const kro = mak('kro', keg, 'EBA', 'Layanan Dukungan Manajemen Internal');
   const output = mak('output', kro, '994', 'Layanan Perkantoran');
   const komp = mak('komponen', output, '002', 'Operasional dan Pemeliharaan Kantor');
-  const sub = mak('subkomponen', komp, 'A', 'Penyelenggaraan Operasional Perkantoran');
+  const sub = mak('subkomponen', komp, '0A', 'Penyelenggaraan Operasional Perkantoran');
   const bahan = mak('akun', sub, '521211', 'Belanja Bahan', 0, 0);
-  mak('item', bahan, '001', 'Konsumsi rapat', 15000000, 0);
-  mak('item', bahan, '002', 'Alat tulis kantor', 25000000, 1);
+  mak('item', bahan, '000001', 'Konsumsi rapat', 15000000, 0);
+  mak('item', bahan, '000002', 'Alat tulis kantor', 25000000, 1);
   const perjadin = mak('akun', sub, '524111', 'Belanja Perjalanan Dinas Biasa', 0, 1);
-  mak('item', perjadin, '001', 'Perjalanan dinas pengawasan orang asing', 60000000, 0);
-  mak('item', perjadin, '002', 'Perjalanan dinas koordinasi ke Kantor Wilayah', 40000000, 1);
+  mak('item', perjadin, '000001', 'Perjalanan dinas pengawasan orang asing', 60000000, 0);
+  mak('item', perjadin, '000002', 'Perjalanan dinas koordinasi ke Kantor Wilayah', 40000000, 1);
   const dalamKota = mak('akun', sub, '524113', 'Belanja Perjalanan Dinas Dalam Kota', 0, 2);
-  mak('item', dalamKota, '001', 'Transport lokal', 12000000, 0);
+  mak('item', dalamKota, '000001', 'Transport lokal', 12000000, 0);
   batch.create(db.collection('mak_dipa').doc(String(T)), {
     tahunAnggaran: T,
     nomor: `SP DIPA-000.00.0.000000/${T}`,

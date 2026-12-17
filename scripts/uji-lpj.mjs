@@ -183,8 +183,10 @@ await tulis('owner', 'pegawai_ringkas/pPL', {
   aktif: true,
   bagianId: 'unitB',
 });
+// Versi MAK awal (akar TH) berlaku sepanjang tahun
 const node = (tingkat, indukId, extra = {}) => ({
   tahunAnggaran: T,
+  versiId: 'TH',
   tingkat,
   kode: '',
   nama: tingkat,
@@ -194,7 +196,11 @@ const node = (tingkat, indukId, extra = {}) => ({
   urutan: 0,
   ...extra,
 });
-await tulis('owner', 'mak_node/TH', node('tahun', null));
+await tulis(
+  'owner',
+  'mak_node/TH',
+  node('tahun', null, { nama: 'Versi 1', berlakuMulai: `${T}-01-01`, diaktifkanPada: null }),
+);
 await tulis('owner', 'mak_node/A1', node('akun', 'TH', { kode: '524111' }));
 await tulis('owner', 'mak_node/A2', node('akun', 'TH', { kode: '524113' }));
 await tulis(
@@ -631,7 +637,7 @@ r = await tulis(
   T0.keu,
   'mak_node/I3',
   {
-    ...node('item', 'A2', { kode: '003', nama: 'Konsumsi', pagu: 1000000 }),
+    ...node('item', 'A2', { kode: '003', nama: 'Konsumsi', pagu: 1000000, diubahManual: true }),
     ...audit(AKUN.keu.uid),
   },
   { baru: true, waktu: ['dibuatPada', 'diubahPada'] },
@@ -658,20 +664,27 @@ cek(
 r = await tulis(
   T0.keu,
   'mak_node/I3',
-  { realisasiAwal: 500000, diubahOleh: AKUN.keu.uid },
+  { realisasiLalu: 500000, diubahOleh: AKUN.keu.uid },
   { ubah: true, waktu: ['diubahPada'] },
 );
-cek('Keuangan mengisi Sisa Awal Item (rules)', r === true, r);
+cek('Keuangan mengisi realisasi Item (rules)', r === true, r);
 const logAwal = await sampai(async () => {
-  const l = await daftar('sistem_log', ['aksi', 'ubahRealisasiAwal']);
+  const l = await daftar('sistem_log', ['aksi', 'ubahRealisasiMak']);
   return l.length ? l : null;
 });
 cek(
-  'Sisa Awal tercatat di sistem_log (terpakai di luar aplikasi 0 → 500 ribu)',
+  'realisasi manual tercatat di sistem_log (0 → 500 ribu)',
   logAwal?.length === 1 &&
-    logAwal[0].nilaiLama?.realisasiAwal === 0 &&
-    logAwal[0].nilaiBaru?.realisasiAwal === 500000,
+    logAwal[0].nilaiLama?.realisasiLalu === 0 &&
+    logAwal[0].nilaiBaru?.realisasiLalu === 500000,
   JSON.stringify(logAwal),
+);
+
+r = await tulis(
+  T0.keu,
+  'mak_node/I3',
+  { pagu: 2500000, diubahOleh: AKUN.keu.uid },
+  { ubah: true, waktu: ['diubahPada'] },
 );
 
 // Riwayat perubahan MAK (History MAK) + urungkan
@@ -681,14 +694,15 @@ const urungkan = (perubahanId, token = T0.keu) =>
   panggil('urungkanPerubahanMak', { perubahanId }, token);
 const rwMak = await sampai(async () => {
   const l = await riwayatMak('I3');
-  return l.length === 2 ? l : null;
+  return l.length === 3 ? l : null;
 });
+const rwPagu2 = rwMak?.find((x) => x.sesudah?.pagu === 2500000);
 const rwPagu = rwMak?.find((x) => x.sebelum?.pagu === 1000000);
-const rwAwal = rwMak?.find((x) => x.sesudah?.realisasiAwal === 500000);
+const rwAwal = rwMak?.find((x) => x.sesudah?.realisasiLalu === 500000);
 cek(
-  'pagu & Sisa Awal tercatat di riwayat MAK (nilai lama, baru, pelaku, induk)',
+  'pagu & realisasi tercatat di riwayat MAK (nilai lama, baru, pelaku, induk)',
   rwPagu?.sesudah?.pagu === 2000000 &&
-    rwAwal?.sebelum?.realisasiAwal === 0 &&
+    rwAwal?.sebelum?.realisasiLalu === 0 &&
     rwAwal?.dibuatOleh === AKUN.keu.uid &&
     rwAwal?.salinan?.indukKode === '524113' &&
     rwAwal?.status === 'aktif',
@@ -702,11 +716,12 @@ cek(
   'mengurungkan perubahan lama yang sudah ditimpa perubahan baru ditolak',
   (await urungkan(rwPagu?.id)).galat === 'FAILED_PRECONDITION',
 );
+await urungkan(rwPagu2?.id);
 r = await urungkan(rwAwal?.id);
 let i3 = await baca('owner', 'mak_node/I3');
 cek(
-  'urungkan Sisa Awal → kembali 0, pagu tetap',
-  r.hasil?.jumlah === 1 && i3?.realisasiAwal === 0 && i3?.pagu === 2000000,
+  'urungkan realisasi → kembali 0, pagu tetap',
+  r.hasil?.jumlah === 1 && i3?.realisasiLalu === 0 && i3?.pagu === 2000000,
   JSON.stringify({ r, i3 }),
 );
 cek('mengurungkan dua kali ditolak', (await urungkan(rwAwal?.id)).galat === 'FAILED_PRECONDITION');
@@ -721,9 +736,9 @@ await new Promise((f) => setTimeout(f, 4000)); // beri waktu pemicu: tidak boleh
 const rwAkhir = await riwayatMak('I3');
 cek(
   'pengurungan tercatat sekali, catatan lama ditandai diurungkan',
-  rwAkhir.length === 4 &&
-    rwAkhir.filter((x) => x.status === 'diurungkan').length === 2 &&
-    rwAkhir.filter((x) => x.dariPerubahan).length === 2,
+  rwAkhir.length === 6 &&
+    rwAkhir.filter((x) => x.status === 'diurungkan').length === 3 &&
+    rwAkhir.filter((x) => x.dariPerubahan).length === 3,
   JSON.stringify(rwAkhir),
 );
 
@@ -2787,6 +2802,218 @@ cek('saldo awal terkunci setelah tutup buku', r.galat === 'FAILED_PRECONDITION',
     JSON.stringify({ r, logKlien }),
   );
 }
+
+// ── Versi MAK: unggahan SAKTI jadi versi baru / menimpa versi, versi berlaku per tanggal ──────
+const KODE7 = ['BF', '6161', 'BAA', '001', '051', '0A', '521211'];
+const TK7 = ['program', 'kegiatan', 'kro', 'output', 'komponen', 'subkomponen', 'akun'];
+const isiVersi = (items) => [
+  ...KODE7.map((kode, i) => ({ tingkat: TK7[i], kode, nama: `Contoh ${TK7[i]}`, induk: i - 1 })),
+  ...items.map((x) => ({ tingkat: 'item', induk: 6, ...x })),
+];
+const sumberUji = {
+  laporan: 'ketersediaan',
+  judul: `LAPORAN KETERSEDIAAN DANA DETAIL TA ${T}`,
+  periode: `${T}-11`,
+  dicetak: '',
+  namaBerkas: 'contoh.xlsx',
+};
+const versiMak = (data, token = T0.keu) =>
+  panggil('simpanVersiMak', { tahunAnggaran: T, sumber: sumberUji, ...data }, token);
+const itemV = [
+  { kode: '000001', nama: 'Bahan contoh', pagu: 1000000, realisasiLalu: 100000, realisasiIni: 0 },
+  { kode: '000002', nama: 'Jasa contoh', pagu: 2000000, realisasiLalu: 0, realisasiIni: -5000 },
+];
+const baru1 = {
+  mode: 'baru',
+  nama: 'Revisi 1',
+  berlakuMulai: `${T}-11-01`,
+  nodes: isiVersi(itemV),
+};
+cek(
+  'pegawai menyimpan versi MAK ditolak',
+  (await versiMak(baru1, T0.pg)).galat === 'PERMISSION_DENIED',
+);
+cek(
+  'kode kembar di unggahan ditolak (A = 0A)',
+  (
+    await versiMak({
+      ...baru1,
+      nodes: [...isiVersi(itemV), { tingkat: 'subkomponen', kode: 'A', nama: 'Kembar', induk: 4 }],
+    })
+  ).galat === 'INVALID_ARGUMENT',
+);
+cek(
+  'tanggal berlaku di luar tahun anggaran ditolak',
+  (await versiMak({ ...baru1, berlakuMulai: `${T - 1}-11-01` })).galat === 'INVALID_ARGUMENT',
+);
+const v1 = (await versiMak(baru1)).hasil?.versiId;
+const isiV = async (id) => daftar('mak_node', ['versiId', id]);
+const itemDi = async (id, kode) =>
+  (await isiV(id)).find((n) => n.tingkat === 'item' && n.kode === kode);
+const akunDi = async (id) => (await isiV(id)).find((n) => n.tingkat === 'akun');
+const akarV1 = await baca('owner', `mak_node/${v1}`);
+const it1 = await itemDi(v1, '000001');
+const it2 = await itemDi(v1, '000002');
+cek(
+  'versi baru tersimpan: akar + 7 tingkat + 2 Item dengan angka SAKTI',
+  (await isiV(v1)).length === 10 &&
+    akarV1?.berlakuMulai === `${T}-11-01` &&
+    akarV1?.sumber?.periode === `${T}-11` &&
+    it1?.realisasiLalu === 100000 &&
+    it2?.realisasiIni === -5000 &&
+    it1?.diubahManual === false,
+  JSON.stringify({ v1, akarV1, it1 }),
+);
+
+const berkasV = (id, itemId, akunId, versiId, tanggal) =>
+  tulis(
+    T0.pg,
+    `lpj_berkas/${id}`,
+    {
+      skema: 1,
+      jenis: 'nonperjadin',
+      uraian: 'Uji versi MAK',
+      tahunAnggaran: T,
+      versi: 1,
+      dicetak: {},
+      spby: {
+        terkunci: false,
+        tanggal,
+        pelaksana: [orang('pPG', 'Budi Contoh')],
+        mak: {
+          kode: 'BF 6161 BAA 001 051 A 521211',
+          akunNodeId: akunId,
+          tahunNodeId: versiId,
+          pilihan: {},
+        },
+        transaksi: [{ barisId: 'v1', pelaksanaId: 'pPG', itemNodeId: itemId, jumlah: 25000 }],
+      },
+      anggotaUids: [AKUN.pg.uid],
+      ...audit(AKUN.pg.uid),
+    },
+    { baru: true, waktu: ['dibuatPada', 'diubahPada'] },
+  );
+const akun1 = await akunDi(v1);
+await berkasV('BV1', it1?.id, akun1?.id, v1, `${T}-11-05`);
+r = await panggil('selesaikanSpby', { berkasId: 'BV1' }, T0.pg);
+cek(
+  'LPJ memakai versi yang berlaku di tanggal SPBy',
+  !!r.hasil?.nomorLpj && (await baca('owner', 'mak_realisasi/BV1_v1'))?.itemNodeId === it1?.id,
+  JSON.stringify(r),
+);
+await berkasV('BV0', it1?.id, akun1?.id, v1, `${T}-10-05`);
+r = await panggil('selesaikanSpby', { berkasId: 'BV0' }, T0.pg);
+cek(
+  'kode MAK yang tidak ada di versi pada tanggal itu ditolak dengan nama versinya',
+  r.galat === 'FAILED_PRECONDITION' && /Versi 1/.test(r.pesan),
+  JSON.stringify(r),
+);
+
+// Edit manual lalu unggahan berikutnya menimpa Revisi 1
+await tulis(
+  T0.keu,
+  `mak_node/${it2?.id}`,
+  { pagu: 2500000, diubahManual: true, diubahOleh: AKUN.keu.uid },
+  { ubah: true, waktu: ['diubahPada'] },
+);
+await sampai(async () => (await riwayatMak(it2?.id)).length === 1);
+r = await versiMak({
+  mode: 'timpa',
+  versiId: v1,
+  sumber: { ...sumberUji, periode: `${T}-12` },
+  nodes: isiVersi([
+    { ...itemV[0], realisasiLalu: 100000, realisasiIni: 25000 },
+    { kode: '000003', nama: 'Item baru', pagu: 700000 },
+  ]),
+});
+const t1 = await baca('owner', `mak_node/${it1?.id}`);
+const t2 = await baca('owner', `mak_node/${it2?.id}`);
+cek(
+  'timpa versi: ID Item tetap, 1 baru, 1 berubah, 1 dinonaktifkan, periode diperbarui',
+  r.hasil?.baru === 1 &&
+    r.hasil?.ubah === 1 &&
+    r.hasil?.nonaktif === 1 &&
+    t1?.realisasiIni === 25000 &&
+    t2?.aktif === false &&
+    (await baca('owner', `mak_node/${v1}`))?.sumber?.periode === `${T}-12`,
+  JSON.stringify({ r, t1, t2 }),
+);
+await tunggu(4000);
+const rwUnggah = await riwayatMak(v1, (x) => x.jenis === 'unggah');
+cek(
+  'unggahan tercatat satu kali di riwayat, bukan per Item',
+  rwUnggah.length === 1 &&
+    rwUnggah[0].rincian?.nonaktif === 1 &&
+    (await riwayatMak(it1?.id)).length === 0,
+  JSON.stringify(rwUnggah),
+);
+r = await urungkan(rwUnggah[0]?.id);
+const u2 = await baca('owner', `mak_node/${it2?.id}`);
+cek(
+  'urungkan unggahan → angka, status, tanda manual, dan periode kembali; Item baru hilang',
+  !!r.hasil &&
+    (await baca('owner', `mak_node/${it1?.id}`))?.realisasiIni === 0 &&
+    u2?.aktif === true &&
+    u2?.pagu === 2500000 &&
+    u2?.diubahManual === true &&
+    !(await itemDi(v1, '000003')) &&
+    (await baca('owner', `mak_node/${v1}`))?.sumber?.periode === `${T}-11`,
+  JSON.stringify({ r, u2 }),
+);
+
+// Versi berganti setelah MAK dipilih: berkas dipindahkan ke kode yang sama di versi berlaku
+const v2 = (
+  await versiMak({ ...baru1, nama: 'Revisi 2', berlakuMulai: '', nodes: isiVersi(itemV) })
+).hasil?.versiId;
+await berkasV('BV2', it1?.id, akun1?.id, v1, `${T}-12-05`);
+r = await panggil(
+  'aturVersiMak',
+  { versiId: v2, nama: 'Revisi 2', berlakuMulai: `${T}-12-01` },
+  T0.keu,
+);
+cek('versi nonaktif diaktifkan mulai 1 Desember', r.hasil?.berubah === true, JSON.stringify(r));
+r = await panggil('selesaikanSpby', { berkasId: 'BV2' }, T0.pg);
+const bv2 = await baca('owner', 'lpj_berkas/BV2');
+const it1v2 = await itemDi(v2, '000001');
+cek(
+  'MAK & item berkas pindah ke versi yang berlaku (kode A lama = 0A)',
+  !!r.hasil?.nomorLpj &&
+    bv2?.spby?.mak?.tahunNodeId === v2 &&
+    bv2?.spby?.mak?.kode === KODE7.join(' ') &&
+    bv2?.spby?.transaksi?.[0]?.itemNodeId === it1v2?.id &&
+    (await baca('owner', 'mak_realisasi/BV2_v1'))?.itemNodeId === it1v2?.id,
+  JSON.stringify({ r, mak: bv2?.spby?.mak }),
+);
+await berkasV('BV3', it1v2?.id, akun1?.id, v1, `${T}-12-06`);
+r = await panggil('selesaikanSpby', { berkasId: 'BV3' }, T0.pg);
+cek(
+  'Akun versi lama + Item versi baru → MAK berkas ikut pindah ke versi yang berlaku',
+  !!r.hasil?.nomorLpj && (await baca('owner', 'lpj_berkas/BV3'))?.spby?.mak?.tahunNodeId === v2,
+  JSON.stringify(r),
+);
+await berkasV('BV4', 'I1', akun1?.id, v1, `${T}-12-06`);
+r = await panggil('selesaikanSpby', { berkasId: 'BV4' }, T0.pg);
+cek(
+  'Item versi lama dari Akun lain ditolak, bukan dipindahkan',
+  r.galat === 'FAILED_PRECONDITION' && /Akun terpilih/.test(r.pesan),
+  JSON.stringify(r),
+);
+cek(
+  'menghapus versi yang aktif ditolak',
+  (await panggil('hapusNodeMak', { nodeId: v2 }, T0.keu)).galat === 'FAILED_PRECONDITION',
+);
+await panggil('aturVersiMak', { versiId: v2, nama: 'Revisi 2', berlakuMulai: '' }, T0.keu);
+cek(
+  'menghapus versi nonaktif yang sudah dipakai LPJ ditolak',
+  (await panggil('hapusNodeMak', { nodeId: v2 }, T0.keu)).galat === 'FAILED_PRECONDITION',
+);
+const v3 = (await versiMak({ ...baru1, nama: 'Salah unggah', berlakuMulai: '' })).hasil?.versiId;
+r = await panggil('hapusNodeMak', { nodeId: v3 }, T0.keu);
+cek(
+  'versi nonaktif yang belum dipakai bisa dihapus',
+  r.hasil?.dihapus === 10 && (await isiV(v3)).length === 0,
+  JSON.stringify(r),
+);
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

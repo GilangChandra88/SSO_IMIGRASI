@@ -33,10 +33,15 @@ function npValidateForm(spby, uraian) {
  */
 export default function StepRincianBayar({ ctx }) {
   const { pf, setPf, errors, tandaiGalat, persist, askConfirm, closeConfirm, showToast, mak } = ctx;
-  const np = pf.spby;
+  // Akun & Item mengikuti versi MAK yang berlaku di tanggal SPBy (lihat useMakForm)
+  const np = { ...pf.spby, mak: mak.mak, transaksi: mak.transaksi };
+  const denganMak = (prev) => ({
+    ...prev,
+    spby: { ...prev.spby, mak: mak.mak, transaksi: mak.transaksi },
+  });
   const updateNp = (patch) => setPf((prev) => ({ ...prev, spby: { ...prev.spby, ...patch } }));
   const akun = mak.byId[np.mak?.akunNodeId];
-  const akunItems = itemDiAkun(mak.nodes, np.mak?.akunNodeId);
+  const akunItems = itemDiAkun(mak.nodes, akun?.id);
 
   const sudahSelesai = ctx.sudahSelesai('spby');
 
@@ -45,14 +50,17 @@ export default function StepRincianBayar({ ctx }) {
     if (tandaiGalat(e)) return;
     if (sudahSelesai) {
       // Nomor LPJ tetap; realisasi MAK disesuaikan Function dengan transaksi terbaru
-      ctx.simpanPerubahan(ctx.pfRef.current, 'Perubahan SPBy & Rincian Bayar tersimpan.');
+      ctx.simpanPerubahan(
+        denganMak(ctx.pfRef.current),
+        'Perubahan SPBy & Rincian Bayar tersimpan.',
+      );
       return;
     }
     askConfirm({
       label: 'SPBy & Rincian Bayar',
       teksProses: 'Menerbitkan nomor LPJ…',
       onYes: async () => {
-        const hasil = await persist(ctx.pfRef.current, {
+        const hasil = await persist(denganMak(ctx.pfRef.current), {
           quiet: true,
           selesaikanSpby: true, // kunci + nomor LPJ + realisasi MAK (satu transaksi di server)
           tahanLangkah: true,
@@ -171,15 +179,13 @@ export default function StepRincianBayar({ ctx }) {
             )}
           </div>
           <MakDropdowns
-            nodes={mak.nodes}
-            byId={mak.byId}
-            loading={mak.memuat}
-            mak={np.mak}
+            data={mak}
             bertahap
             onChange={(m) =>
               setPf((prev) => ({
                 ...prev,
-                spby: { ...prev.spby, mak: { ...prev.spby.mak, ...m } },
+                // Item transaksi ikut dipindahkan ke versi ini selagi Akun asalnya masih diketahui
+                spby: { ...prev.spby, mak: { ...np.mak, ...m }, transaksi: mak.transaksi },
               }))
             }
           />

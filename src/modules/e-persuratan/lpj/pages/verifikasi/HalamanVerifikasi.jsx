@@ -52,6 +52,7 @@ import LinkBack from '../../ui/LinkBack';
 import ProgressBar from '../../ui/ProgressBar';
 import LampiranViewer from '../../components/LampiranViewer';
 import { InfoBerkasVerif, TabelPelaksana } from '../../components/verifikasi/InfoBerkasVerif';
+import CatatanSakti from '../../components/verifikasi/CatatanSakti';
 import { EditTransaksi, TabelTransaksi } from '../../components/verifikasi/DetailTransaksi';
 import PemeriksaanDokumen from '../../components/verifikasi/PemeriksaanDokumen';
 import ModalCetakSemua from '../../components/verifikasi/ModalCetakSemua';
@@ -85,7 +86,7 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
   const showToast = useToast();
   const { semua: pegawai } = usePegawaiRingkas();
   const { pejabatPada } = usePejabat();
-  const { mak, opsiItem } = useMakBerkas(pack, keuangan);
+  const { mak, opsiItem, versi, loading: memuatMak } = useMakBerkas(pack, keuangan);
   const verif = verifOf(keuangan);
   const dok = useDokumenLpj({
     pack,
@@ -224,6 +225,11 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
     if (!wajibOk) {
       setKonfirmasi(false);
       showToast(`Masih ada ${nWajibBelum} dokumen wajib yang belum dicentang.`, 'error');
+      return false;
+    }
+    // POK yang dibekukan berasal dari data MAK; jangan selesai sebelum datanya termuat
+    if (memuatMak) {
+      showToast('Data MAK masih dimuat. Coba lagi sebentar.', 'error');
       return false;
     }
     // POK & pejabat dibekukan: Lembar Verifikasi tidak berubah walau pagu/pejabat berganti
@@ -368,6 +374,7 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
                     </button>
                   )}
                 </div>
+                {!kunci && !memuatMak && <CatatanSakti pack={pack} nom={nom} versi={versi} />}
                 {edit ? (
                   <EditTransaksi
                     nom={nom}

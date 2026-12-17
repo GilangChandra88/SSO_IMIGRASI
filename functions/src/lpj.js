@@ -24,6 +24,17 @@ const { callable } = require('./jejak');
 const { ubahRekap } = require('./rekap');
 const { bagianUnik } = require('./bagian');
 const { perjadin, transaksiDari, totalVerifikasiDari, masukDrppDari } = require('./hitungBerkas');
+const {
+  LABEL_TINGKAT,
+  TINGKAT_KODE,
+  bagianKunci,
+  daftarVersi,
+  indeksKunci,
+  kodeBaku,
+  kunciDariKodeMak,
+  nodeVersi,
+  versiPada,
+} = require('./makPohon');
 
 const SUB = { keuangan: 'keuangan', riwayat: 'riwayat', bukti: 'bukti' };
 const DOK_KEUANGAN = 'status';
@@ -576,6 +587,62 @@ function wajib(kondisi, pesan) {
 }
 
 /**
+ * Tanggal penentu versi MAK: tanggal Surat Perintah resmi (Perjadin) atau tanggal SPBy (Non-Perjadin).
+ */
+const tanggalAcuanMak = (d) =>
+  (perjadin(d) ? d.tte?.tanggalSurat || d.sp?.tanggal : d.spby?.tanggal) || waktuWita().tanggal;
+
+/**
+ * MAK & transaksi berkas yang dipilih dari versi MAK lain, dipindahkan ke Akun/Item berkode sama di
+ * versi yang berlaku (versi bisa berganti di antara pengisian dan penyelesaian berkas).
+ * Dipanggil sebelum ada penulisan di transaksi `tx`.
+ */
+async function selaraskanVersi(tx, { mak, transaksi, nodes, versi }) {
+  const daftar = await nodeVersi(versi.id, tx);
+  const { byId, cari } = indeksKunci(daftar);
+  const akunKunci = kunciDariKodeMak(mak.kode);
+  const akun = akunKunci ? cari(akunKunci) : null;
+  wajib(
+    akun && akun.aktif !== false,
+    `Kode MAK berkas ini tidak ada di ${versi.nama} yang berlaku. Pilih ulang MAK-nya.`,
+  );
+  // Item lama harus memang milik Akun yang sama (kode Item bisa kembar di Akun lain)
+  const akunLama = await tx.getAll(
+    ...[...new Set(Object.values(nodes).map((n) => n?.indukId || ''))]
+      .filter(Boolean)
+      .map((id) => db.collection(KOLEKSI.makNode).doc(id)),
+  );
+  const kodeAkun = kodeBaku('akun', akun.kode);
+  wajib(
+    akunLama.every((s) => s.exists && kodeBaku('akun', s.get('kode')) === kodeAkun),
+    'Ada item MAK yang tidak berada di bawah Akun terpilih.',
+  );
+  const pilihan = { tahun: versi.id };
+  for (let n = akun; n && n.tingkat !== 'tahun'; n = byId.get(n.indukId)) pilihan[n.tingkat] = n.id;
+  const rantai = TINGKAT_KODE.map((t) => byId.get(pilihan[t])).filter(Boolean);
+  const itemBaru = transaksi.map((t, i) => {
+    const lama = nodes[t.itemNodeId];
+    wajib(lama, `Baris transaksi ${i + 1}: item MAK tidak ditemukan. Pilih ulang itemnya.`);
+    const item = cari(`${akunKunci}/${bagianKunci(lama)}`);
+    wajib(
+      item && item.aktif !== false,
+      `Baris transaksi ${i + 1}: ${LABEL_TINGKAT.item} ${lama.kode || lama.nama} tidak ada di ${versi.nama}. Pilih ulang itemnya.`,
+    );
+    return item;
+  });
+  return {
+    mak: {
+      kode: rantai.map((n) => n.kode).join(' '),
+      akunNodeId: akun.id,
+      tahunNodeId: versi.id,
+      pilihan,
+    },
+    transaksi: transaksi.map((t, i) => ({ ...t, itemNodeId: itemBaru[i].id })),
+    nodes: Object.fromEntries(itemBaru.map((n) => [n.id, n])),
+  };
+}
+
+/**
  * Menyelesaikan fase "LPJ & SPBy" (Perjadin) atau "SPBy & Rincian Bayar" (Non-Perjadin):
  * memvalidasi isian di server, mengunci bagian itu, menerbitkan nomor LPJ NNNN (urut per tahun),
  * dan mencatat realisasi per baris transaksi ke mak_realisasi. Masukan: { berkasId }.
@@ -613,10 +680,10 @@ exports.selesaikanSpby = callable('selesaikanSpby', async (req) => {
         .filter(Boolean),
     );
     wajib(idPelaksana.size > 0, 'Pelaksana belum diisi.');
-    const mak = makDari(d);
+    let mak = makDari(d);
     wajib(typeof mak.akunNodeId === 'string' && mak.akunNodeId, 'Akun MAK belum dipilih.');
 
-    const transaksi = transaksiDari(d);
+    let transaksi = transaksiDari(d);
     wajib(
       transaksi.length > 0 && transaksi.length <= 100,
       'Detail transaksi wajib diisi (1–100 baris).',
@@ -638,13 +705,29 @@ exports.selesaikanSpby = callable('selesaikanSpby', async (req) => {
       );
     });
 
-    // Item MAK harus ada, berada di bawah Akun terpilih, dan tahun anggarannya sama dengan berkas
-    const itemIds = [...new Set(transaksi.map((t) => t.itemNodeId))];
-    const nodeSnaps = await tx.getAll(
-      ...itemIds.map((id) => db.collection(KOLEKSI.makNode).doc(id)),
+    // MAK memakai versi yang berlaku pada tanggal Surat Perintah/SPBy
+    const acuan = tanggalAcuanMak(d);
+    const versi = versiPada(await daftarVersi(d.tahunAnggaran, tx), acuan);
+    wajib(
+      versi,
+      `Belum ada versi MAK yang aktif untuk tahun anggaran ${d.tahunAnggaran}. Hubungi Keuangan.`,
     );
-    const nodes = Object.fromEntries(nodeSnaps.map((s) => [s.id, s.exists ? s.data() : null]));
-    itemIds.forEach((id) => {
+
+    // Item MAK harus ada, berada di bawah Akun terpilih, dan tahun anggarannya sama dengan berkas
+    const nodeSnaps = await tx.getAll(
+      ...[...new Set(transaksi.map((t) => t.itemNodeId))].map((id) =>
+        db.collection(KOLEKSI.makNode).doc(id),
+      ),
+    );
+    let nodes = Object.fromEntries(nodeSnaps.map((s) => [s.id, s.exists ? s.data() : null]));
+    // Pilihan Akun dan Item bisa berasal dari versi berbeda bila versi berganti di tengah pengisian
+    const pindahVersi =
+      (!!mak.tahunNodeId && mak.tahunNodeId !== versi.id) ||
+      Object.values(nodes).some((n) => n && n.versiId !== versi.id);
+    if (pindahVersi) {
+      ({ mak, transaksi, nodes } = await selaraskanVersi(tx, { mak, transaksi, nodes, versi }));
+    }
+    Object.keys(nodes).forEach((id) => {
       const n = nodes[id];
       wajib(
         n && n.tingkat === 'item' && n.aktif !== false,
@@ -672,6 +755,9 @@ exports.selesaikanSpby = callable('selesaikanSpby', async (req) => {
       nomorLpj,
       nomorLpjPada: FieldValue.serverTimestamp(),
       realisasiTercatat: true,
+      ...(pindahVersi
+        ? { [`${perjadin(d) ? 'spd' : 'spby'}.mak`]: mak, [`${bagian}.transaksi`]: transaksi }
+        : {}),
       versi: (Number(d.versi) || 0) + 1,
       ...jejakUbah(p.uid),
     });

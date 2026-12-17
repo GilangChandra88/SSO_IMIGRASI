@@ -37,7 +37,9 @@ export default function StepSPD({ ctx }) {
     showToast,
     mak,
   } = ctx;
-  const spd = pf.spd;
+  // Pilihan MAK mengikuti versi yang berlaku di tanggal Surat Perintah (lihat useMakForm)
+  const spd = { ...pf.spd, mak: mak.mak };
+  const denganMak = (prev) => ({ ...prev, spd: { ...prev.spd, mak: mak.mak } });
   const setSpd = (patch) => setPf((prev) => ({ ...prev, spd: { ...prev.spd, ...patch } }));
   const border = (key) => (errors[key] ? FORM.borderErr : FORM.borderOk);
 
@@ -47,13 +49,13 @@ export default function StepSPD({ ctx }) {
     const e = validateSpd(spd);
     if (tandaiGalat(e)) return;
     if (sudahSelesai) {
-      ctx.simpanPerubahan(ctx.pfRef.current, 'Perubahan SPD tersimpan.');
+      ctx.simpanPerubahan(denganMak(ctx.pfRef.current), 'Perubahan SPD tersimpan.');
       return;
     }
     askConfirm({
       label: 'SPD (Surat Perjalanan Dinas)',
       onYes: async () => {
-        const ok = await persist(ctx.pfRef.current, { quiet: true, kunci: 'spd' });
+        const ok = await persist(denganMak(ctx.pfRef.current), { quiet: true, kunci: 'spd' });
         closeConfirm();
         if (ok) {
           showToast('SPD ditandai selesai.');
@@ -222,12 +224,16 @@ export default function StepSPD({ ctx }) {
           Pilih bertahap — setiap pilihan menyesuaikan opsi berikutnya
         </p>
         <MakDropdowns
-          nodes={mak.nodes}
-          byId={mak.byId}
-          loading={mak.memuat}
-          mak={spd.mak}
+          data={mak}
           bertahap
-          onChange={(m) => setSpd({ mak: { ...spd.mak, ...m } })}
+          onChange={(m) =>
+            setPf((prev) => ({
+              ...prev,
+              spd: { ...prev.spd, mak: { ...spd.mak, ...m } },
+              // Item transaksi ikut dipindahkan ke versi ini selagi Akun asalnya masih diketahui
+              lpj: { ...prev.lpj, transaksi: mak.transaksi },
+            }))
+          }
         />
         {errors.mak && (
           <p data-galat className={FORM.err}>

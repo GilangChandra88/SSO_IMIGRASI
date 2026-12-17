@@ -1,6 +1,7 @@
 /**
  * History MAK untuk Keuangan, dua tab: realisasi LPJ (`mak_realisasi`) dan perubahan yang dilakukan
- * di MAK Setup (`mak_perubahan`: pagu, Sisa Awal, kode/nama, hapus) yang bisa diurungkan.
+ * di MAK Setup (`mak_perubahan`: pagu, realisasi, kode/nama, hapus, dan versi yang ditimpa unggahan
+ * SAKTI) yang bisa diurungkan. Realisasi LPJ di sini catatan web; angka sisa mengikuti SAKTI.
  */
 import React, { useState } from 'react';
 import { FaExchangeAlt, FaHistory, FaReceipt } from 'react-icons/fa';
@@ -17,14 +18,14 @@ const TAB = [
     key: 'realisasi',
     label: 'Realisasi LPJ',
     icon: FaReceipt,
-    ket: 'Log realisasi anggaran yang tercatat saat SPBy berkas LPJ selesai.',
+    ket: 'Log LPJ yang tercatat saat SPBy selesai. Sisa anggaran di MAK Setup mengikuti SAKTI.',
     Isi: RiwayatRealisasi,
   },
   {
     key: 'perubahan',
     label: 'Perubahan MAK',
     icon: FaExchangeAlt,
-    ket: 'Perubahan pagu, Sisa Awal, kode/nama, dan penghapusan di MAK Setup. Bisa diurungkan.',
+    ket: 'Edit manual, penghapusan, dan versi yang ditimpa unggahan SAKTI. Bisa diurungkan.',
     Isi: RiwayatPerubahan,
   },
 ];
