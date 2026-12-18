@@ -26,7 +26,7 @@ const { bagianDariUnit } = require('./bagian');
 
 const idSah = (v) => idSahUmum(v, 'ID pegawai');
 
-/** Kata sandi sementara 16 karakter: memenuhi kebijakan (huruf besar, kecil, angka; ≥12). */
+/** Kata sandi sementara 16 karakter: memenuhi kebijakan (huruf besar, kecil, angka; ≥8). */
 function sandiSementara() {
   const besar = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   const kecil = 'abcdefghijkmnopqrstuvwxyz';

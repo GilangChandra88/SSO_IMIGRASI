@@ -12,7 +12,7 @@ import {
   lpjIdOf,
   makOf,
   pelaksanaOf,
-  penanggungJawabDari,
+  pelaksanaUtamaOf,
   transaksiTercetak,
 } from './lpjLogic';
 import { dataLembar } from './verifikasiLogic';
@@ -78,8 +78,9 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
   const pelaksana = pelaksanaOf(pack);
   const byId = Object.fromEntries(pelaksana.map((p) => [p.pegawaiId, p]));
   const { ppk, bendahara, ppkSpd } = pejabat || {};
+  const utama = pelaksanaUtamaOf(pack);
 
-  // Urutkan mengikuti urutan pelaksana (Non-Perjadin: baris pertama = penerima uang)
+  // Urutkan mengikuti urutan pelaksana
   const urutan = Object.fromEntries(pelaksana.map((p, i) => [p.pegawaiId, i]));
   const detail_transaksi = transaksiTercetak(pack)
     .map((t, i) => ({ t, i }))
@@ -105,6 +106,8 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
 
   const data = {
     pegawai_list: pelaksana.map(formatPegawai),
+    // "Dari", Penerima & penanda tangan Nota Dinas, serta penerima uang di Kwitansi dan SPBy
+    pelaksana_utama: utama ? formatPegawai(utama) : '',
     detail_transaksi,
     pejabat_ppk: ppk ? formatPegawai(ppk) : '',
     bendahara: bendahara ? formatPegawai(bendahara) : '',
@@ -122,12 +125,8 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
   const spd = pack.spd || {};
   const lpj = pack.lpj || {};
   const lap = pack.laporan || {};
-  const pj = penanggungJawabDari(sp);
   return {
     ...data,
-    // Penanggung jawab SP: "Dari", Penerima & penanda tangan Nota Dinas, serta penerima uang di
-    // Kwitansi dan SPBy
-    penanggung_jawab: pj ? formatPegawai(pj) : '',
     // "Untuk Pembayaran" Kwitansi & SPBy serta kolom Uraian Kegiatan Nota Dinas (dokumen Fase 3)
     // mengikuti Keterangan di form LPJ & SPBy; kosong → uraian kegiatan berkas
     uraian: String(lpj.keterangan || '').trim() || data.uraian,

@@ -11,9 +11,13 @@ import { FaCheckCircle, FaKey, FaLock, FaRegCircle, FaSignOutAlt } from 'react-i
 import { auth, functions } from '@/config/firebase';
 import { useAuth } from '@/context/AuthContext';
 import { keluarAkun } from '@/utils/keluarAkun';
+import IsianSandi from '../components/IsianSandi';
+
+/** Panjang minimal yang tampil sebelum kebijakan terbaca dari Firebase Auth (penegaknya di sana). */
+const PANJANG_MINIMAL = 8;
 
 const SYARAT = [
-  ['meetsMinPasswordLength', 'Minimal 12 karakter'],
+  ['meetsMinPasswordLength', (minimal) => `Minimal ${minimal} karakter`],
   ['containsUppercaseLetter', 'Mengandung huruf besar'],
   ['containsLowercaseLetter', 'Mengandung huruf kecil'],
   ['containsNumericCharacter', 'Mengandung angka'],
@@ -97,6 +101,8 @@ export default function GantiSandi() {
   }, [baru]);
 
   const memenuhi = syarat?.isValid === true;
+  const panjangMinimal =
+    syarat?.passwordPolicy?.customStrengthOptions?.minPasswordLength || PANJANG_MINIMAL;
   const cocok = baru !== '' && baru === ulang;
 
   async function simpan(e) {
@@ -131,7 +137,7 @@ export default function GantiSandi() {
   }
 
   const masukan =
-    'w-full pl-10 pr-4 py-3 rounded-xl text-sm bg-slate-950/60 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/20';
+    'w-full pl-10 pr-12 py-3 rounded-xl text-sm bg-slate-950/60 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/20';
 
   return (
     <div className="min-h-[100dvh] w-full flex items-center justify-center bg-[#020617] p-4 sm:p-8">
@@ -160,9 +166,8 @@ export default function GantiSandi() {
         </label>
         <div className="relative mb-4">
           <FaLock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={13} />
-          <input
+          <IsianSandi
             id="sandi-lama"
-            type="password"
             autoComplete="current-password"
             required
             value={lama}
@@ -176,9 +181,8 @@ export default function GantiSandi() {
         </label>
         <div className="relative mb-2">
           <FaLock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={13} />
-          <input
+          <IsianSandi
             id="sandi-baru"
-            type="password"
             autoComplete="new-password"
             required
             value={baru}
@@ -196,7 +200,7 @@ export default function GantiSandi() {
                 className={`flex items-center gap-1.5 text-[11.5px] ${ok ? 'text-emerald-400' : 'text-slate-500'}`}
               >
                 {ok ? <FaCheckCircle size={11} /> : <FaRegCircle size={11} />}
-                {label}
+                {typeof label === 'function' ? label(panjangMinimal) : label}
               </li>
             );
           })}
@@ -207,9 +211,8 @@ export default function GantiSandi() {
         </label>
         <div className="relative mb-5">
           <FaLock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={13} />
-          <input
+          <IsianSandi
             id="sandi-ulang"
-            type="password"
             autoComplete="new-password"
             required
             value={ulang}

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { FaPlus, FaRegTrashAlt } from 'react-icons/fa';
 import { keRupiah } from '@/utils/nilai';
 import { formatNum } from '../utils/lpjLogic';
+import SisaAnggaranItem from './SisaAnggaranItem';
 import { BTN, FORM, T } from '@/utils/uiTokens';
 import { ANIM, hapusBaris } from '@/utils/animasi';
 
@@ -17,8 +18,9 @@ const MAKS_JUMLAH = 1e12; // sama dengan batas Function selesaikanSpby
  * Baris = Transaksi skema (§3): { barisId, pelaksanaId, itemNodeId, jumlah: int,
  * salinan: { itemKode, itemNama } }. Jumlah disimpan sebagai rupiah bulat, tampil berformat.
  * Tombol "Tambah Transaksi" selebar tabel ada tepat di bawah baris terakhir (`onTambah`).
- * @param {{ rows, onChange, onTambah, pelaksana, items, akunKode, resetJumlahOnItem? }} props
- *   pelaksana = Orang[]; items = node Item MAK aktif di bawah Akun terpilih
+ * @param {{ rows, onChange, onTambah, pelaksana, items, akunKode, anggaran, resetJumlahOnItem? }} props
+ *   pelaksana = Orang[]; items = node Item MAK aktif di bawah Akun terpilih; anggaran = hasil
+ *   useSisaAnggaran (sisa anggaran Item terpilih tampil di bawah barisnya)
  */
 export default function TransaksiTable({
   rows,
@@ -27,9 +29,14 @@ export default function TransaksiTable({
   pelaksana,
   items,
   akunKode,
+  anggaran,
   resetJumlahOnItem,
 }) {
   const disItem = !akunKode || items.length === 0;
+  const idSisa = useId();
+  // Item yang sama di beberapa baris mengurangi sisa yang sama
+  const dipakai = (itemNodeId) =>
+    rows.reduce((s, t) => s + (t.itemNodeId === itemNodeId ? t.jumlah || 0 : 0), 0);
 
   function updateRow(i, patch) {
     const next = rows.slice();
@@ -74,6 +81,7 @@ export default function TransaksiTable({
                 </span>
                 <select
                   aria-label={`Item baris ${i + 1}`}
+                  aria-describedby={tx.itemNodeId ? `${idSisa}-${i}` : undefined}
                   value={tx.itemNodeId}
                   disabled={disItem}
                   onChange={(e) => {
@@ -94,6 +102,17 @@ export default function TransaksiTable({
                   ))}
                 </select>
               </div>
+              {tx.itemNodeId && (
+                // Ponsel: tepat di bawah Item. Layar lebar: di bawah baris, sejajar kolom Item
+                <div className="min-w-0 max-sm:col-span-2 sm:order-last sm:col-start-2 sm:col-span-3 sm:pb-1">
+                  <SisaAnggaranItem
+                    id={`${idSisa}-${i}`}
+                    anggaran={anggaran}
+                    itemNodeId={tx.itemNodeId}
+                    dipakai={dipakai(tx.itemNodeId)}
+                  />
+                </div>
+              )}
               <div className="min-w-0">
                 <span aria-hidden className={LABEL_HP}>
                   Jumlah (Rp)

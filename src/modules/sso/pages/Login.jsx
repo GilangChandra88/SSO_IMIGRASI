@@ -4,6 +4,7 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useNavigate } from 'react-router-dom';
 import { FaEnvelope, FaLock, FaSignInAlt } from 'react-icons/fa';
 import { laporGagalMasuk } from '@/utils/jejakKlien';
+import IsianSandi from '../components/IsianSandi';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -101,13 +102,13 @@ export default function Login() {
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-cyan-400/50 group-focus-within:text-cyan-400 transition-colors">
                   <FaLock size={16} />
                 </div>
-                <input
-                  type="password"
+                <IsianSandi
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   placeholder="Masukkan sandi..."
-                  className="w-full pl-11 pr-4 py-3.5 bg-slate-950/50 border border-cyan-500/20 rounded-2xl focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition-all text-white placeholder-cyan-200/30 font-medium text-sm"
+                  className="w-full pl-11 pr-12 py-3.5 bg-slate-950/50 border border-cyan-500/20 rounded-2xl focus:ring-4 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition-all text-white placeholder-cyan-200/30 font-medium text-sm"
                 />
               </div>
             </div>

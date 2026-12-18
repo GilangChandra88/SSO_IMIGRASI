@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { tanggalIso } from '@/utils/nilai';
-import { indeksKunci, itemDiAkun } from '../../makPohon';
+import { itemDiAkun, pencariSetara } from '../../makPohon';
 import { useMakBerlaku, useNodeVersi } from '../../useVersiMak';
 import { makOf } from '../utils/lpjLogic';
 
@@ -26,14 +26,10 @@ export function useMakBerkas(berkas, keuangan) {
     () => itemDiAkun(milik.nodes, akunId).map((n) => ({ id: n.id, kode: n.kode, nama: n.nama })),
     [milik.nodes, akunId],
   );
-  const setara = useMemo(() => {
-    const asal = indeksKunci(milik.nodes);
-    const tujuan = indeksKunci(kini.nodes);
-    return (nodeId) => {
-      const node = kini.byId[nodeId] || tujuan.cari(asal.kunci(nodeId));
-      return node?.tingkat === 'item' && node.aktif !== false ? node : null;
-    };
-  }, [milik.nodes, kini.nodes, kini.byId]);
+  const setara = useMemo(
+    () => pencariSetara(milik.nodes, { nodes: kini.nodes, byId: kini.byId }),
+    [milik.nodes, kini.nodes, kini.byId],
+  );
   const mak = useMemo(
     () => (beku ? { pok: keuangan?.pokBeku || {} } : { byId: milik.byId, setara }),
     [beku, keuangan?.pokBeku, milik.byId, setara],

@@ -163,6 +163,21 @@ export function indeksKunci(nodes) {
   return { kunci, cari: (k) => perKunci.get(k) || null };
 }
 
+/**
+ * Pencari Item berkode sama di versi lain: `cari(itemNodeId)` → node Item aktif di versi `tujuan`,
+ * atau null.
+ * @param {object[]} nodesAsal  versi tempat itemNodeId dipilih
+ * @param {{ nodes: object[], byId: Record<string, object> }} tujuan
+ */
+export function pencariSetara(nodesAsal, tujuan) {
+  const asal = indeksKunci(nodesAsal);
+  const { cari } = indeksKunci(tujuan.nodes);
+  return (nodeId) => {
+    const node = tujuan.byId[nodeId] || cari(asal.kunci(nodeId));
+    return node?.tingkat === 'item' && aktif(node) ? node : null;
+  };
+}
+
 /** Kode MAK tersimpan ('BF 6161 BAA 001 051 0A 521211') → kunci Akun; '' bila tidak lengkap. */
 export function kunciDariKodeMak(kodeMak) {
   const bagian = String(kodeMak || '')

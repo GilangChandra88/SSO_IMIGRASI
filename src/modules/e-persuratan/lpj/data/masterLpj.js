@@ -36,7 +36,8 @@ export const NP_PACK_DOCS = [
   { key: 'nota', label: 'Nota Pembayaran', daftar: 'lampiranNota' },
 ];
 
-// Dokumen yang dihasilkan form SPBy & Rincian Bayar (Non-Perjadin)
+// Dokumen yang dihasilkan form SPBy & Rincian Bayar (Non-Perjadin). Lembar Verifikasi bukan
+// dokumen pelaksana: dibuat Keuangan, tampil di Progres Berkas setelah verifikasi selesai
 export const NP_RINCIAN_DOCS = [
   { num: 1, key: 'spby', label: 'SPBy', perTransaksi: false },
   { num: 2, key: 'nota_dinas', label: 'Nota Dinas', perTransaksi: false },
@@ -48,7 +49,6 @@ export const NP_RINCIAN_DOCS = [
     note: 'Satu lembar per pelaksana di Detail Transaksi, untuk ditandatangani basah',
   },
   { num: 4, key: 'kwitansi', label: 'Kwitansi', perTransaksi: false },
-  { num: 5, key: 'lembar_verifikasi', label: 'Lembar Verifikasi', perTransaksi: false },
 ];
 
 // Pack 7 dokumen pertanggungjawaban Perjadin (Fase 3)

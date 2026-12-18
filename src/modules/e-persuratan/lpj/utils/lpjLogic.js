@@ -42,13 +42,17 @@ export function pelaksanaOf(b) {
 }
 
 /**
- * Penanggung jawab kegiatan (Orang) dari daftar "Kepada" Surat Perintah: yang dipilih
- * (`penanggungJawabId`), atau orang pertama selama belum dipilih / yang dipilih sudah dilepas.
+ * Pelaksana utama (Orang) dari satu bagian: `sp` ("Kepada") atau `spby` Non-Perjadin
+ * (`pelaksana`). Yang dipilih tersimpan di `penanggungJawabId` (nama field dari sebutan lama);
+ * selama belum dipilih / yang dipilih sudah dilepas = orang pertama.
  */
-export const penanggungJawabDari = (sp) => {
-  const kepada = sp?.kepada || [];
-  return kepada.find((p) => p.pegawaiId === sp.penanggungJawabId) || kepada[0] || null;
+export const pelaksanaUtamaDari = (bagian) => {
+  const daftar = bagian?.kepada || bagian?.pelaksana || [];
+  return daftar.find((p) => p.pegawaiId === bagian.penanggungJawabId) || daftar[0] || null;
 };
+
+/** Pelaksana utama sebuah berkas LPJ lengkap. */
+export const pelaksanaUtamaOf = (b) => pelaksanaUtamaDari(isPerjadin(b) ? b.sp : b?.spby);
 
 // ─── Angka & transaksi ───────────────────────────────────────────────────────
 
@@ -207,7 +211,7 @@ export function lpjDetailStages(b) {
         groups: [
           {
             key: 'nprincian',
-            label: 'Rincian Dokumen (SPBy, Nota Dinas, SPTJM, Kwitansi, Lembar Verifikasi)',
+            label: 'Rincian Dokumen (SPBy, Nota Dinas, SPTJM, Kwitansi)',
             isi: 'np',
             noEdit: true,
             code: 'SPBY',
@@ -342,7 +346,7 @@ const LPJ_CODES = {
   suratpernyataan: 'SPP',
 };
 
-const NP_CODES = { spby: 'SPBY', nota_dinas: 'ND', kwitansi: 'KWT', lembar_verifikasi: 'LV' };
+const NP_CODES = { spby: 'SPBY', nota_dinas: 'ND', kwitansi: 'KWT' };
 
 /** Bagian berkas yang menghasilkan dokumen fase (item tunggal / kelompok). */
 const BAGIAN_ITEM = { sp: 'sp', tte: 'tte', laporan: 'laporan' };

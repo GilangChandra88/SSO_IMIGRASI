@@ -2,7 +2,7 @@ import React from 'react';
 import { FaCheck, FaChevronLeft, FaLock, FaPlus, FaRegTrashAlt } from 'react-icons/fa';
 import { teksDipa, useDipa } from '../../../useDipa';
 import { UNTUK_FIXED } from '../../data/masterLpj';
-import { penanggungJawabDari } from '../../utils/lpjLogic';
+import { pelaksanaUtamaDari } from '../../utils/lpjLogic';
 import PegawaiPicker from '../../components/PegawaiPicker';
 import PejabatPicker from '../../components/PejabatPicker';
 import PegawaiCards from '../../components/PegawaiCards';
@@ -104,7 +104,7 @@ export default function StepSuratPerintah({ ctx }) {
         <Field
           label="Kepada"
           required
-          hint="Bisa memilih lebih dari satu pegawai. Kartu kuning = penanggung jawab, namanya dipakai di Nota Dinas, Kwitansi, dan SPBy"
+          hint="Bisa memilih lebih dari satu pegawai. Kartu kuning = pelaksana utama, namanya dipakai di Nota Dinas, Kwitansi, SPBy, dan Lembar Verifikasi"
           err={errors.kepada}
         >
           <PegawaiPicker
@@ -119,15 +119,15 @@ export default function StepSuratPerintah({ ctx }) {
           <div className={`border-t pt-3.5 ${T.border}`}>
             <PegawaiCards
               list={sp.kepada}
-              penanggungJawabId={penanggungJawabDari(sp)?.pegawaiId}
-              onPenanggungJawab={(p) => setSp({ penanggungJawabId: p.pegawaiId })}
+              utamaId={pelaksanaUtamaDari(sp)?.pegawaiId}
+              onUtama={(p) => setSp({ penanggungJawabId: p.pegawaiId })}
               onHapus={(p) =>
                 setPf((prev) => ({
                   ...prev,
                   sp: {
                     ...prev.sp,
                     kepada: prev.sp.kepada.filter((s) => s.pegawaiId !== p.pegawaiId),
-                    // Penanggung jawab yang dihapus → kembali ke orang pertama
+                    // Pelaksana utama yang dihapus → kembali ke orang pertama
                     penanggungJawabId:
                       prev.sp.penanggungJawabId === p.pegawaiId ? '' : prev.sp.penanggungJawabId,
                   },

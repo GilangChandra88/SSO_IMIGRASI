@@ -23,7 +23,7 @@ export const spKosong = (orang = null) => ({
   menimbang: '',
   dasar: [],
   kepada: orang ? [orang] : [],
-  penanggungJawabId: '', // pegawaiId di `kepada`; '' = orang pertama (penanggungJawabDari)
+  penanggungJawabId: '', // pegawaiId di `kepada`; '' = orang pertama (pelaksanaUtamaDari)
   untuk: [''],
   pejabat: null, // Orang + kategori: 'kepala' | 'plt' | 'plh'
   terkunci: false,
@@ -69,6 +69,7 @@ export const laporanKosong = () => ({
 export const spbyKosong = (orang = null) => ({
   tanggal: '',
   pelaksana: orang ? [orang] : [],
+  penanggungJawabId: '', // pelaksana utama: pegawaiId di `pelaksana`; '' = orang pertama
   mak: makKosong(),
   transaksi: [transaksiKosong()],
   terkunci: false, // hanya dikunci Function selesaikanSpby

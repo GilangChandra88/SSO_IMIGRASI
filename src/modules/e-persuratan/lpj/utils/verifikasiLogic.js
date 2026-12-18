@@ -18,6 +18,7 @@ import {
   lpjRowTotal,
   makOf,
   pelaksanaOf,
+  pelaksanaUtamaOf,
   pelaksanaTransaksi,
   transaksiOf,
   uraianOf,
@@ -409,12 +410,15 @@ export function barisLembar(berkas, docs, verif) {
 }
 
 /**
- * "Bagian" lembar Non-Perjadin: nama urusan/subseksi pelaksana pertama yang punya. Bila tidak ada
- * (semuanya langsung di subbagian/seksi), nama subbagian/seksi itu; pegawai tingkat kantor dilewati.
+ * "Bagian" lembar Non-Perjadin: nama urusan/subseksi pelaksana utama, atau pelaksana pertama
+ * yang punya. Bila tidak ada (semuanya langsung di subbagian/seksi), nama subbagian/seksi itu;
+ * pegawai tingkat kantor dilewati.
  * @param {(pegawaiId: string) => object|undefined} unitPegawai  unit kerja pegawai (`pegawai_unit`)
  */
 export function bagianNonPerjadin(berkas, unitPegawai) {
-  const units = pelaksanaOf(berkas)
+  const utama = pelaksanaUtamaOf(berkas);
+  const units = [utama, ...pelaksanaOf(berkas)]
+    .filter(Boolean)
     .map((p) => unitPegawai?.(p.pegawaiId))
     .filter(Boolean);
   const unit = [2, 1].map((t) => units.find((u) => tingkatUnit(u.jenis) === t)).find(Boolean);
@@ -442,7 +446,6 @@ export function dataLembar(berkas, { mak, pejabat, verifikasi, unitPegawai } = {
   const perjadin = isPerjadin(berkas);
   const docs = semuaDokumen(kelompokDokumen(berkas));
   const nom = nominalBerkas(berkas, verif, mak);
-  const pelaksana = pelaksanaOf(berkas).map((p) => p.nama);
   return {
     id: lpjIdOf(berkas),
     jenisTeks: perjadin ? 'PERJALANAN DINAS' : 'GANTI UANG PERSEDIAAN',
@@ -457,7 +460,7 @@ export function dataLembar(berkas, { mak, pejabat, verifikasi, unitPegawai } = {
         ['Jumlah', nom.multi ? null : rpTitik(nom.jumlah)],
       ],
       [
-        ['Nama Pelaksana', pelaksana.length > 3 ? `${pelaksana[0]}, dkk` : pelaksana.join(', ')],
+        ['Nama Pelaksana', pelaksanaUtamaOf(berkas)?.nama || ''],
         ['Nama BPP / Bendahara', pejabat?.bendahara?.nama || ''],
       ],
     ],
