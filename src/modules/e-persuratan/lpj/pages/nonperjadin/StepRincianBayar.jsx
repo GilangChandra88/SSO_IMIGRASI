@@ -3,10 +3,11 @@ import { FaCheck, FaChevronLeft } from 'react-icons/fa';
 import { PANJANG } from '@/utils/batas';
 import { itemDiAkun } from '../../../makPohon';
 import { transaksiKosong } from '../../utils/modelKosong';
-import { groupTransaksiByItem, transaksiLengkap } from '../../utils/lpjLogic';
+import { groupTransaksiByItem, pelaksanaUtamaDari, transaksiLengkap } from '../../utils/lpjLogic';
 import MakDropdowns from '../../components/MakDropdowns';
 import PegawaiPicker from '../../components/PegawaiPicker';
 import PegawaiCards from '../../components/PegawaiCards';
+import { useSisaAnggaran } from '../../hooks/useSisaAnggaran';
 import TransaksiTable from '../../components/TransaksiTable';
 import Field from '../../ui/Field';
 import BannerEditFase from '../../components/BannerEditFase';
@@ -42,6 +43,7 @@ export default function StepRincianBayar({ ctx }) {
   const updateNp = (patch) => setPf((prev) => ({ ...prev, spby: { ...prev.spby, ...patch } }));
   const akun = mak.byId[np.mak?.akunNodeId];
   const akunItems = itemDiAkun(mak.nodes, akun?.id);
+  const anggaran = useSisaAnggaran(ctx.pack.tahunAnggaran, mak);
 
   const sudahSelesai = ctx.sudahSelesai('spby');
 
@@ -122,7 +124,12 @@ export default function StepRincianBayar({ ctx }) {
                 className={`${FORM.input} ${errors.tanggal ? FORM.borderErr : FORM.borderOk}`}
               />
             </Field>
-            <Field label="Pelaksana" required err={errors.pelaksana}>
+            <Field
+              label="Pelaksana"
+              required
+              hint="Kartu kuning = pelaksana utama, namanya dipakai di Nota Dinas, Kwitansi, SPBy, dan Lembar Verifikasi"
+              err={errors.pelaksana}
+            >
               <PegawaiPicker
                 pegawai={ctx.pegawai}
                 loading={ctx.loadingPeg}
@@ -136,12 +143,19 @@ export default function StepRincianBayar({ ctx }) {
             <div className={`border-t pt-3.5 mb-3.5 ${T.border}`}>
               <PegawaiCards
                 list={np.pelaksana}
+                utamaId={pelaksanaUtamaDari(np)?.pegawaiId}
+                onUtama={(p) => updateNp({ penanggungJawabId: p.pegawaiId })}
                 onHapus={(p) =>
                   setPf((prev) => ({
                     ...prev,
                     spby: {
                       ...prev.spby,
                       pelaksana: prev.spby.pelaksana.filter((s) => s.pegawaiId !== p.pegawaiId),
+                      // Pelaksana utama yang dihapus → kembali ke orang pertama
+                      penanggungJawabId:
+                        prev.spby.penanggungJawabId === p.pegawaiId
+                          ? ''
+                          : prev.spby.penanggungJawabId,
                     },
                   }))
                 }
@@ -212,6 +226,7 @@ export default function StepRincianBayar({ ctx }) {
             pelaksana={np.pelaksana}
             items={akunItems}
             akunKode={akun?.kode || ''}
+            anggaran={anggaran}
             resetJumlahOnItem
           />
           <Rekap transaksi={np.transaksi} />

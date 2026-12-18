@@ -11,6 +11,7 @@ import {
   Svg,
   Path,
 } from '@react-pdf/renderer';
+import { pangkatBergolongan } from '@/utils/dataPegawai';
 import { isiPlaceholder } from './isiPlaceholder';
 import { lebarKolomTtd, lebarKotakTtd, ukuranMuat } from './lebarTeks';
 
@@ -84,12 +85,12 @@ const JABATAN_SP = {
 const jabatanSP = (kategori) => JABATAN_SP[kategori] || JABATAN_SP.kepala;
 
 /**
- * Penerima uang di Nota Dinas, Kwitansi, dan SPBy: penanggung jawab Surat Perintah
- * (`penanggung_jawab`, format baku pegawai); tanpa itu pelaksana pertama di detail transaksi.
+ * Penerima uang di Nota Dinas, Kwitansi, dan SPBy: pelaksana utama berkas
+ * (`pelaksana_utama`, format baku pegawai); tanpa itu pelaksana pertama di detail transaksi.
  */
 const penerimaUang = (data) => {
-  if (data.penanggung_jawab) {
-    const [nama, nip] = data.penanggung_jawab.split('\n');
+  if (data.pelaksana_utama) {
+    const [nama, nip] = data.pelaksana_utama.split('\n');
     return { nama, nip: nip?.replace('NIP. ', '') || '[NIP]' };
   }
   const [nip, nama] = (data.detail_transaksi?.[0]?.pegawai || '').split(' - ');
@@ -171,7 +172,7 @@ const styles = StyleSheet.create({
   // TANDA TANGAN
   ttdContainer: { alignItems: 'flex-end', marginTop: 30 },
   ttdBox: { width: 200 },
-  ttdName: { fontFamily: 'Times-Bold', textDecoration: 'underline' },
+  ttdName: { fontFamily: 'Times-Bold' },
   ttdTteRow: {
     alignSelf: 'stretch',
     flexDirection: 'row',
@@ -228,9 +229,64 @@ const ttdSuratPerintah = (data) => {
   return { nama, lebar, ukuran: ukuranMuat(nama, 'Times-Bold', 11, lebar) };
 };
 
+/** Blok tanda tangan Surat Perintah & lampirannya; `bertanggal` = dengan baris tempat & tanggal. */
+const TtdSuratPerintah = ({ data, bertanggal = false }) => {
+  const ttd = ttdSuratPerintah(data);
+  return (
+    <View style={styles.ttdContainer} wrap={false}>
+      <View style={[styles.ttdBox, { width: ttd.lebar }]}>
+        {/* "Singaraja 18 November 2026" lalu "Kepala" (Plt./Plh. Kepala menurut kategori) */}
+        {bertanggal && (
+          <Text>
+            {data['tempat_terbit'] || 'Singaraja'}{' '}
+            {tanggalTtd(data['tanggal_dibuat_sp'] || data['tanggal_sp'])}
+          </Text>
+        )}
+        <Text style={{ fontFamily: 'Times-Bold', marginTop: 4 }}>
+          {jabatanSP(data['kategori_pejabat']).ttd}
+        </Text>
+      </View>
+      {/* Kode ${ttd_pengirim} (rata kiri, sebaris dengan logo) diganti Srikandi dengan tanda tangan elektronik */}
+      <View style={styles.ttdTteRow}>
+        <Text>{'${ttd_pengirim}'}</Text>
+        <View style={[styles.ttdBox, { width: ttd.lebar }]}>
+          <Image
+            src={window.location.origin + '/logo-tte-kemenimipas.jpg'}
+            style={styles.ttdTteLogo}
+          />
+        </View>
+      </View>
+      <View style={[styles.ttdBox, { width: ttd.lebar }]}>
+        <Text style={[styles.ttdName, { fontSize: ttd.ukuran }]}>{ttd.nama}</Text>
+      </View>
+    </View>
+  );
+};
+
+// Lebih dari ini, nama pegawai dipindah ke halaman Lampiran
+const MAKS_KEPADA_SP = 2;
+const kepadaTerlampir = (data) => (data['pegawai_list']?.length || 0) > MAKS_KEPADA_SP;
+
+// Poin 2–4 "Untuk" yang selalu sama
+const UNTUK_BAKU_SP = [
+  'Melaksanakan tugas ini dengan penuh tanggung jawab;',
+  'Segera melaporkan hasil pelaksanaan tugas kepada Kepala Kantor Imigrasi Kelas II TPI Buleleng;',
+  'Surat perintah ini berlaku sejak tanggal dikeluarkan.',
+];
+const POIN_IKUT_TTD = 2; // poin terakhir yang selalu sehalaman dengan tanda tangan
+
+const PoinUntuk = ({ no, teks }) => (
+  <View style={{ flexDirection: 'row', marginBottom: 3 }} wrap={false}>
+    <Text style={styles.labelCol}>{no === 1 ? 'Untuk' : ''}</Text>
+    <Text style={styles.colonCol}>{no === 1 ? ':' : ''}</Text>
+    <Text style={{ width: 15 }}>{no}.</Text>
+    <Text style={styles.valueCol}>{teks}</Text>
+  </View>
+);
+
 // Nomor dan tanda tangan diisi Srikandi saat TTE, jadi template memakai kode isian Srikandi
 const SuratPerintah = ({ data }) => {
-  const ttd = ttdSuratPerintah(data);
+  const untuk = [data['kegiatan_poin_1'] || 'Melaksanakan tugas...', ...UNTUK_BAKU_SP];
   return (
     <View>
       <View style={styles.header}>
@@ -275,7 +331,11 @@ const SuratPerintah = ({ data }) => {
         <Text style={styles.labelCol}>Kepada</Text>
         <Text style={styles.colonCol}>:</Text>
         <View style={styles.valueCol}>
-          {data['pegawai_list']?.length > 0 ? (
+          {kepadaTerlampir(data) ? (
+            <Text style={{ fontFamily: 'Times-Italic' }}>
+              (Pegawai sebagaimana tersebut dalam daftar terlampir)
+            </Text>
+          ) : data['pegawai_list']?.length > 0 ? (
             data['pegawai_list'].map((p, i) => {
               const l = p.split('\n');
               return (
@@ -295,7 +355,7 @@ const SuratPerintah = ({ data }) => {
                     <View style={styles.row}>
                       <Text style={{ width: 50 }}>Pangkat</Text>
                       <Text style={styles.colonCol}>:</Text>
-                      <Text>{l[2]?.replace('Pangkat: ', '') || '-'}</Text>
+                      <Text>{pangkatBergolongan(l[2]?.replace('Pangkat: ', '')) || '-'}</Text>
                     </View>
                     <View style={styles.row}>
                       <Text style={{ width: 50 }}>Jabatan</Text>
@@ -312,62 +372,81 @@ const SuratPerintah = ({ data }) => {
         </View>
       </View>
 
-      <View style={[styles.row, { marginTop: 5 }]} wrap={false}>
-        <Text style={styles.labelCol}>Untuk</Text>
-        <Text style={styles.colonCol}>:</Text>
-        <View style={styles.valueCol}>
-          <View style={{ flexDirection: 'row', marginBottom: 3 }}>
-            <Text style={{ width: 15 }}>1.</Text>
-            <Text style={styles.valueCol}>
-              {data['kegiatan_poin_1'] || 'Melaksanakan tugas...'}
-            </Text>
-          </View>
-          <View style={{ flexDirection: 'row', marginBottom: 3 }}>
-            <Text style={{ width: 15 }}>2.</Text>
-            <Text style={styles.valueCol}>Melaksanakan tugas ini dengan penuh tanggung jawab;</Text>
-          </View>
-          <View style={{ flexDirection: 'row', marginBottom: 3 }}>
-            <Text style={{ width: 15 }}>3.</Text>
-            <Text style={styles.valueCol}>
-              Segera melaporkan hasil pelaksanaan tugas kepada Kepala Kantor Imigrasi Kelas II TPI
-              Buleleng;
-            </Text>
-          </View>
-          <View style={{ flexDirection: 'row', marginBottom: 3 }}>
-            <Text style={{ width: 15 }}>4.</Text>
-            <Text style={styles.valueCol}>
-              Surat perintah ini berlaku sejak tanggal dikeluarkan.
-            </Text>
-          </View>
-        </View>
+      <View style={{ marginTop: 5 }}>
+        {untuk.slice(0, -POIN_IKUT_TTD).map((teks, n) => (
+          <PoinUntuk key={n} no={n + 1} teks={teks} />
+        ))}
       </View>
-
-      <View style={styles.ttdContainer} wrap={false}>
-        <View style={[styles.ttdBox, { width: ttd.lebar }]}>
-          {/* "Singaraja 18 November 2026" lalu "Kepala" (Plt./Plh. Kepala menurut kategori) */}
-          <Text>
-            {data['tempat_terbit'] || 'Singaraja'}{' '}
-            {tanggalTtd(data['tanggal_dibuat_sp'] || data['tanggal_sp'])}
-          </Text>
-          <Text style={{ fontFamily: 'Times-Bold', marginTop: 4 }}>
-            {jabatanSP(data['kategori_pejabat']).ttd}
-          </Text>
-        </View>
-        {/* Kode ${ttd_pengirim} (rata kiri, sebaris dengan logo) diganti Srikandi dengan tanda tangan elektronik */}
-        <View style={styles.ttdTteRow}>
-          <Text>{'${ttd_pengirim}'}</Text>
-          <View style={[styles.ttdBox, { width: ttd.lebar }]}>
-            <Image
-              src={window.location.origin + '/logo-tte-kemenimipas.jpg'}
-              style={styles.ttdTteLogo}
-            />
-          </View>
-        </View>
-        <View style={[styles.ttdBox, { width: ttd.lebar }]}>
-          <Text style={[styles.ttdName, { fontSize: ttd.ukuran }]}>{ttd.nama}</Text>
-        </View>
+      {/* Poin terakhir sehalaman dengan tanda tangan, supaya halaman 2 tidak hanya berisi TTD */}
+      <View wrap={false}>
+        {untuk.slice(-POIN_IKUT_TTD).map((teks, n) => (
+          <PoinUntuk key={n} no={untuk.length - POIN_IKUT_TTD + n + 1} teks={teks} />
+        ))}
+        <TtdSuratPerintah data={data} bertanggal />
       </View>
     </View>
+  );
+};
+
+/**
+ * Lampiran Surat Perintah: daftar semua pegawai yang ditugaskan, bertanda tangan sendiri. Orang
+ * terakhir selalu sehalaman dengan tanda tangan.
+ */
+const LampiranSuratPerintah = ({ data }) => {
+  const daftar = data['pegawai_list'].map((p, i) => {
+    const [nama, nip, pangkat, jabatan] = p.split('\n');
+    const isi = (baris, awalan) => baris?.replace(awalan, '') || '-';
+    return (
+      <View key={i} style={{ flexDirection: 'row', marginBottom: 3 }} wrap={false}>
+        <Text style={{ width: 28 }}>{i + 1}.</Text>
+        <View style={{ flex: 1 }}>
+          {[
+            ['Nama', nama.toUpperCase()],
+            ['NIP', isi(nip, 'NIP. ')],
+            ['Pangkat / Gol Ruang', pangkatBergolongan(isi(pangkat, 'Pangkat: '))],
+            ['Jabatan', isi(jabatan, 'Jabatan: ')],
+          ].map(([label, nilai]) => (
+            <View key={label} style={{ flexDirection: 'row' }}>
+              <Text style={{ width: 120 }}>{label}</Text>
+              <Text style={styles.colonCol}>:</Text>
+              <Text
+                style={{ flex: 1, fontFamily: label === 'Nama' ? 'Times-Bold' : 'Times-Roman' }}
+              >
+                {nilai}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  });
+  return (
+    <Page size="A4" style={[styles.page, { lineHeight: 1.3 }]}>
+      <View style={{ marginLeft: 150, marginBottom: 14 }}>
+        <Text>LAMPIRAN</Text>
+        <Text>
+          Surat Perintah {jabatanSP(data['kategori_pejabat']).ttd} Kantor Imigrasi Kelas II TPI
+          Buleleng
+        </Text>
+        {[
+          ['Nomor', '${nomor_naskah}'],
+          ['Tanggal', tanggalTtd(data['tanggal_dibuat_sp'] || data['tanggal_sp'])],
+        ].map(([label, nilai]) => (
+          <View key={label} style={{ flexDirection: 'row' }}>
+            <Text style={{ width: 50 }}>{label}</Text>
+            <Text>: {nilai}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={{ fontFamily: 'Times-Bold', textAlign: 'center', marginBottom: 10 }}>
+        DAFTAR PEGAWAI YANG DITUGASKAN
+      </Text>
+      {daftar.slice(0, -1)}
+      <View wrap={false}>
+        {daftar.at(-1)}
+        <TtdSuratPerintah data={data} />
+      </View>
+    </Page>
   );
 };
 
@@ -1846,6 +1925,7 @@ const Nominatif = ({ data }) => {
   const getPegawaiInfo = (namaPendek) => {
     let pNama = namaPendek;
     let pNip = '';
+    let pPangkat = '';
     let pJabatan = '';
 
     if (Array.isArray(data.pegawai_list)) {
@@ -1856,6 +1936,8 @@ const Nominatif = ({ data }) => {
         const lines = found.split('\n');
         pNama = lines[0];
         pNip = lines.find((l) => l.startsWith('NIP')) || '';
+        const pangkat = lines.find((l) => l.startsWith('Pangkat: '))?.replace('Pangkat: ', '');
+        pPangkat = pangkat && pangkat !== '-' ? pangkatBergolongan(pangkat) : '';
         pJabatan =
           lines
             .find((l) => l.startsWith('Jabatan'))
@@ -1863,7 +1945,7 @@ const Nominatif = ({ data }) => {
             ?.replace('Jabatan : ', '') || '';
       }
     }
-    return { pNama, pNip, pJabatan };
+    return { pNama, pNip, pPangkat, pJabatan };
   };
 
   // Calculate lama
@@ -2044,6 +2126,7 @@ const Nominatif = ({ data }) => {
               <View style={{ width: '18%', borderRight: '1px solid black', padding: 4 }}>
                 <Text>{info.pNama.toUpperCase()}</Text>
                 {info.pNip && <Text>{info.pNip}</Text>}
+                {info.pPangkat && <Text>{info.pPangkat}</Text>}
                 {info.pJabatan && <Text>{info.pJabatan.toUpperCase()}</Text>}
               </View>
               <View
@@ -3117,7 +3200,7 @@ const LembarVerifikasi = ({ data }) => {
               </View>
             )}
             <View style={lv.catatan} wrap={false}>
-              <Text style={lv.merah}>Catatan PPK:</Text>
+              <Text>Catatan PPK:</Text>
             </View>
             <View style={lv.catatan} wrap={false}>
               {nom.multi ? (
@@ -3194,16 +3277,20 @@ export const MyPdfDocument = ({ surat, data, packItem }) => (
       <LaporanKegiatan data={data} />
     ) : surat.id === 'lembar-verifikasi' ? (
       <LembarVerifikasi data={data} />
+    ) : surat.id === 'surat-perintah' ? (
+      <>
+        <Page size="A4" style={styles.page}>
+          <KopSurat />
+          <SuratPerintah data={data} />
+        </Page>
+        {kepadaTerlampir(data) && <LampiranSuratPerintah data={data} />}
+      </>
     ) : (
       <Page size="A4" style={styles.page}>
         <KopSurat />
-        {surat.id === 'surat-perintah' ? (
-          <SuratPerintah data={data} />
-        ) : (
-          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-            <Text style={{ color: 'gray' }}>Template belum dikonfigurasi.</Text>
-          </View>
-        )}
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ color: 'gray' }}>Template belum dikonfigurasi.</Text>
+        </View>
       </Page>
     )}
   </Document>
@@ -3260,8 +3347,8 @@ const NotaDinas = ({ data }) => {
 
   const { nama: namaPenerima } = penerimaUang(data);
 
-  // Penanda tangan: penanggung jawab Surat Perintah; tanpa itu pelaksana pertama
-  const pelaksana = (data.penanggung_jawab || data.pegawai_list?.[0])?.split('\n') || [];
+  // Penanda tangan: pelaksana utama; tanpa itu pelaksana pertama
+  const pelaksana = (data.pelaksana_utama || data.pegawai_list?.[0])?.split('\n') || [];
   const namaPelaksana = pelaksana[0] || '[NAMA PELAKSANA]';
   const nipPelaksana = pelaksana[1]?.replace('NIP. ', '') || '[NIP PELAKSANA]';
   // "Dari" = penerima; tanpa transaksi: penanda tangan

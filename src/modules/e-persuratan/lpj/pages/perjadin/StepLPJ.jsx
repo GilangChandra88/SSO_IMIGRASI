@@ -5,6 +5,7 @@ import { transaksiKosong } from '../../utils/modelKosong';
 import { formatTanggal } from '../../utils/formatTanggal';
 import { transaksiLengkap } from '../../utils/lpjLogic';
 import CatatanVersiMak from '../../components/CatatanVersiMak';
+import { useSisaAnggaran } from '../../hooks/useSisaAnggaran';
 import TransaksiTable from '../../components/TransaksiTable';
 import Field from '../../ui/Field';
 import BannerEditFase from '../../components/BannerEditFase';
@@ -38,6 +39,7 @@ export default function StepLPJ({ ctx }) {
   const setLpj = (patch) => setPf((prev) => ({ ...prev, lpj: { ...prev.lpj, ...patch } }));
   const akun = mak.byId[mak.mak?.akunNodeId];
   const akunItems = itemDiAkun(mak.nodes, akun?.id);
+  const anggaran = useSisaAnggaran(pack.tahunAnggaran, mak);
   const total = lpj.transaksi.reduce((s, t) => s + (Number.isInteger(t.jumlah) ? t.jumlah : 0), 0);
 
   const sudahSelesai = ctx.sudahSelesai('lpj');
@@ -181,6 +183,7 @@ export default function StepLPJ({ ctx }) {
           pelaksana={kepada}
           items={akunItems}
           akunKode={akun?.kode || ''}
+          anggaran={anggaran}
         />
         {errors.transaksi && (
           <p data-galat className={FORM.err}>

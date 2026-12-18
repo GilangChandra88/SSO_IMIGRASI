@@ -6,27 +6,27 @@ import { ANIM, hapusBaris } from '@/utils/animasi';
 /**
  * Kartu data pelaksana: Nama · NIP · Pangkat/Gol · Jabatan. Dengan `onHapus(p)` tiap kartu punya
  * tombol hapus (pegawai terpilih di `PegawaiPicker` hanya tampil di sini); tanpa itu hanya-baca.
- * Kartu `penanggungJawabId` berwarna kuning dan berlabel; `onPenanggungJawab(p)` menampilkan
+ * Kartu pelaksana utama (`utamaId`) berwarna kuning dan berlabel; `onUtama(p)` menampilkan
  * tombol untuk memindahkan label itu ke kartu lain.
  */
-export default function PegawaiCards({ list, onHapus, penanggungJawabId, onPenanggungJawab }) {
+export default function PegawaiCards({ list, onHapus, utamaId, onUtama }) {
   return (
     <>
       {list.map((p) => {
-        const pj = !!penanggungJawabId && p.pegawaiId === penanggungJawabId;
+        const utama = !!utamaId && p.pegawaiId === utamaId;
         return (
           <div
             key={p.pegawaiId}
             className={`flex items-start gap-2 p-3 mb-2 rounded-lg border text-[12.5px] font-semibold ${T.ink} ${
-              pj ? `${STATUS.warnBg} ${GOLD.strongBorder}` : `${T.surface2} ${T.border}`
+              utama ? `${STATUS.warnBg} ${GOLD.strongBorder}` : `${T.surface2} ${T.border}`
             } ${onHapus ? ANIM.muncul : ''}`}
           >
             <div className="flex-1 min-w-0">
-              {pj && (
+              {utama && (
                 <span
                   className={`inline-flex items-center gap-1.5 mb-2 px-2.5 py-1 rounded-full text-[11px] font-bold text-white ${STATUS.warnSolid} ${ANIM.meletup}`}
                 >
-                  <FaUserCheck size={11} /> Penanggung Jawab
+                  <FaUserCheck size={11} /> Pelaksana Utama
                 </span>
               )}
               <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -37,21 +37,23 @@ export default function PegawaiCards({ list, onHapus, penanggungJawabId, onPenan
                   ['Jabatan', p.jabatan],
                 ].map(([label, val]) => (
                   <div key={label} className="min-w-0 break-words">
-                    <span className={`block text-[11px] font-medium ${pj ? T.ink2 : T.inkMuted}`}>
+                    <span
+                      className={`block text-[11px] font-medium ${utama ? T.ink2 : T.inkMuted}`}
+                    >
                       {label}
                     </span>
                     {val || '-'}
                   </div>
                 ))}
               </div>
-              {!pj && onPenanggungJawab && (
+              {!utama && onUtama && (
                 <button
                   type="button"
-                  aria-label={`Jadikan ${p.nama} penanggung jawab`}
-                  onClick={() => onPenanggungJawab(p)}
+                  aria-label={`Jadikan ${p.nama} pelaksana utama`}
+                  onClick={() => onUtama(p)}
                   className={`${BTN.xs} mt-2.5`}
                 >
-                  <FaUserCheck size={11} /> Jadikan Penanggung Jawab
+                  <FaUserCheck size={11} /> Jadikan Pelaksana Utama
                 </button>
               )}
             </div>

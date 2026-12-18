@@ -120,7 +120,7 @@ async function utama() {
       `  Kata sandi awal : ${sandi}`,
       '',
       'Simpan kata sandi ini sekarang (tidak ditampilkan lagi). Saat login pertama, aplikasi',
-      'meminta kata sandi baru (min. 12 karakter, huruf besar, huruf kecil, dan angka).',
+      'meminta kata sandi baru (min. 8 karakter, huruf besar, huruf kecil, dan angka).',
       '',
     ].join('\n'),
   );

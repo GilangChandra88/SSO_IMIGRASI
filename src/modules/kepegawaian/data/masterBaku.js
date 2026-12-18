@@ -2,6 +2,7 @@
  * Isi awal master Kepegawaian (tombol "Isi struktur awal" & "Isi pangkat baku"). Setelah terisi,
  * semuanya bisa diubah di tab masing-masing; data ini hanya titik awal.
  */
+import { PANGKAT_PNS } from '@/utils/dataPegawai';
 
 /**
  * Struktur unit kerja Kanim (dari tabel struktur pemilik proyek, 28 Okt 2026). `induk` = kode
@@ -95,26 +96,6 @@ export const STRUKTUR_AWAL = Object.freeze([
     induk: 'TIKIM',
   },
 ]);
-
-const PANGKAT_PNS = [
-  ['I/a', 'Juru Muda'],
-  ['I/b', 'Juru Muda Tk. I'],
-  ['I/c', 'Juru'],
-  ['I/d', 'Juru Tk. I'],
-  ['II/a', 'Pengatur Muda'],
-  ['II/b', 'Pengatur Muda Tk. I'],
-  ['II/c', 'Pengatur'],
-  ['II/d', 'Pengatur Tk. I'],
-  ['III/a', 'Penata Muda'],
-  ['III/b', 'Penata Muda Tk. I'],
-  ['III/c', 'Penata'],
-  ['III/d', 'Penata Tk. I'],
-  ['IV/a', 'Pembina'],
-  ['IV/b', 'Pembina Tk. I'],
-  ['IV/c', 'Pembina Utama Muda'],
-  ['IV/d', 'Pembina Utama Madya'],
-  ['IV/e', 'Pembina Utama'],
-];
 
 const GOLONGAN_PPPK = [
   'I',
