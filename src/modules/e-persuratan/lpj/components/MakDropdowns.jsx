@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { FaCircleNotch } from 'react-icons/fa';
 import {
   LABEL_TINGKAT,
@@ -7,6 +7,7 @@ import {
   makDariAkun,
   pilihanTingkat,
 } from '../../makPohon';
+import { gulirDanSorot, gulirKe, tungguElemen } from '../../gulirPintar';
 import { ANIM } from '@/utils/animasi';
 import { FONT, FORM, STATUS, T } from '@/utils/uiTokens';
 import CatatanVersiMak from './CatatanVersiMak';
@@ -19,6 +20,7 @@ import CatatanVersiMak from './CatatanVersiMak';
  */
 export default function MakDropdowns({ data, onChange, bertahap = false }) {
   const { nodes, byId, memuat, versi, mak } = data;
+  const akarRef = useRef(null);
   // Pilihan yang belum sampai Akun bisa berasal dari versi sebelumnya: yang tidak dikenal dilewati
   const pilihan = Object.fromEntries(
     Object.entries(mak?.pilihan || {}).filter(([, nodeId]) => byId[nodeId]),
@@ -37,6 +39,7 @@ export default function MakDropdowns({ data, onChange, bertahap = false }) {
     const node = byId[nodeId];
     if (node?.tingkat === 'akun') {
       onChange(makDariAkun(byId, nodeId));
+      lanjutKe('[data-kode-mak]', true);
       return;
     }
     const next = {};
@@ -45,10 +48,36 @@ export default function MakDropdowns({ data, onChange, bertahap = false }) {
     });
     if (nodeId) next[TINGKAT_PILIHAN[levelIndex]] = nodeId;
     onChange({ pilihan: next, akunNodeId: '', kode: '', tahunNodeId: '' });
+    if (nodeId && TINGKAT_PILIHAN[levelIndex + 1]) {
+      lanjutKe(`#mak-${TINGKAT_PILIHAN[levelIndex + 1]}:not([disabled])`);
+    }
+  }
+
+  /**
+   * Gulir pintar: setelah satu tingkat dipilih, bawa tingkat berikutnya ke tengah layar (dan
+   * fokuskan di perangkat bertetikus) agar pengguna tidak perlu menggulir sendiri; setelah Akun
+   * dipilih, menuju kotak Kode MAK.
+   */
+  async function lanjutKe(pemilih, akhir = false) {
+    const cari = () => akarRef.current?.querySelector(pemilih);
+    if (akhir) {
+      gulirDanSorot(cari, { posisi: 'tengah', batas: 800 });
+      return;
+    }
+    const el = await tungguElemen(cari, { batas: 800 });
+    if (!el) return;
+    let tetikus = false;
+    try {
+      tetikus = window.matchMedia('(pointer: fine)').matches;
+    } catch {
+      // abaikan
+    }
+    if (tetikus) el.focus({ preventScroll: true });
+    await gulirKe(el.parentElement, { posisi: 'tengah', paksa: true });
   }
 
   return (
-    <div>
+    <div ref={akarRef}>
       <CatatanVersiMak data={data} />
       {TINGKAT_PILIHAN.map((tingkat, i) => {
         const indukId = i === 0 ? versi.id : pilihan[TINGKAT_PILIHAN[i - 1]];
@@ -88,7 +117,10 @@ export default function MakDropdowns({ data, onChange, bertahap = false }) {
         );
       })}
       {mak?.akunNodeId && (
-        <div className={`mt-1 px-3.5 py-3 rounded-lg border ${STATUS.infoBg} ${STATUS.infoBorder}`}>
+        <div
+          data-kode-mak
+          className={`relative mt-1 px-3.5 py-3 rounded-lg border ${STATUS.infoBg} ${STATUS.infoBorder}`}
+        >
           <div className={`text-[11px] font-semibold mb-1 ${STATUS.infoInk}`}>Kode MAK</div>
           <div className={`${FONT.mono} text-sm font-bold tracking-[.03em] ${T.ink}`}>
             {mak.kode}

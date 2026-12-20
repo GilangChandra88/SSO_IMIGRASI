@@ -11,7 +11,7 @@ import { showToast } from '@/utils/toastStore';
 import { ADMIN, BTN, FONT, FORM, STATUS, T } from '@/utils/uiTokens';
 import { ANIM, kurangiGerakan } from '@/utils/animasi';
 import { animasiHapusHalaman } from '../animasiScanner';
-import { bacaTeksWeb, ocrSudahSiap } from '../services/ocrWeb';
+import { bacaTeksWeb, ocrSudahSiap } from '../../ocrWeb';
 import { potongArea } from '../utils/gambar';
 import { BANNER_GALAT } from '../utils/kelas';
 import { usePanggung } from '../hooks/usePanggung';

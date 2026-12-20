@@ -31,7 +31,8 @@ const MB = 1024 * 1024;
  * tetap terbaca di ±1,5 MB; foto laporan/lampiran mengikuti batas folder).
  */
 export const ATURAN_UNGGAHAN = Object.freeze({
-  tte: { tipe: TIPE_GAMBAR_PDF, maksByte: UKURAN_BERKAS.lpjTte, target: 1.5 * MB, sisi: 2400 },
+  // SP ber-TTE dari Srikandi: hanya PDF, satu berkas (ganti = hapus dulu, lalu unggah ulang)
+  tte: { tipe: ['application/pdf'], maksByte: UKURAN_BERKAS.lpjTte, target: 1.5 * MB, sisi: 2400 },
   laporan: {
     tipe: TIPE_GAMBAR,
     maksByte: UKURAN_BERKAS.lpjLaporan,

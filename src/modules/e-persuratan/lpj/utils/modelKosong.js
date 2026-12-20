@@ -52,8 +52,16 @@ export const lpjKosong = () => ({
   terkunci: false, // hanya dikunci Function selesaikanSpby
 });
 
+// Isian teks Laporan Kegiatan berupa teks bertanda (`@/utils/teksBerformat`, `format: 2`, lihat
+// utils/laporanKegiatan.js); dasar & waktuTempat kosong = isi otomatis dari SP & SPD.
 export const laporanKosong = () => ({
   tanggalLaporan: '',
+  judul: '', // kosong = uraian kegiatan berkas
+  tempatTerbit: 'Singaraja',
+  ukuranKertas: 'A4',
+  ttd: 'pelaksana', // pelaksana | utama | keduanya (TTD_LAPORAN)
+  dasar: '', // A.4 Dasar
+  waktuTempat: '', // B.2 Waktu dan Tempat Kegiatan
   pendahuluan: '', // A.1 Umum
   maksud: '',
   ruangLingkup: '',

@@ -16,6 +16,8 @@ export const PANJANG = Object.freeze({
   emailPribadi: 120,
   uraianBerkas: 220,
   teksLaporan: 5000, // tiap bagian Laporan Kegiatan
+  judulLaporan: 300, // judul Laporan Kegiatan
+  tempatTerbit: 60, // "Dikeluarkan di" Laporan Kegiatan
   labelBukti: 120,
   pesanUcapan: 200,
   namaKegiatan: 120, // pegawai_kegiatan: nama & tempat

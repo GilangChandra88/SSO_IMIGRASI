@@ -9,6 +9,7 @@ import {
   FaArchive,
   FaPrint,
   FaClipboardCheck,
+  FaChartPie,
 } from 'react-icons/fa';
 import { useAuth } from '@/context/AuthContext';
 import AppLayout from '@/layouts/AppLayout';
@@ -16,7 +17,7 @@ import TransisiHalaman from './TransisiHalaman';
 import { Dashboard } from './dashboard';
 import { NomorSuratKanim } from './surat-keluar';
 import { LPJPage, ArsipPage, VerifikasiPage } from './lpj';
-import { MakSetup, MakUnggah, MakHistory } from './data-master';
+import { MakSetup, MakUnggah, MakHistory, MakKroUnit, RingkasanPagu } from './data-master';
 import { ScannerPage } from './scanner';
 
 const BRAND = {
@@ -67,6 +68,15 @@ export default function AppModule() {
           >
             <FaFileAlt size={16} className="shrink-0" />
             <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Nomor Surat</span>
+          </Link>
+          {/* Semua pegawai melihat pagu & serapan per urusan/subseksi; pasangan KRO diatur Keuangan */}
+          <Link
+            to="/e-persuratan/ringkasan-pagu"
+            title="Ringkasan Pagu"
+            className={navItemClass(path === '/e-persuratan/ringkasan-pagu')}
+          >
+            <FaChartPie size={16} className="shrink-0" />
+            <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Ringkasan Pagu</span>
           </Link>
         </div>
       </div>
@@ -220,6 +230,15 @@ export default function AppModule() {
               </ProtectedRoute>
             }
           />
+          {/* Tanpa menu sendiri: dibuka dari tombol Atur KRO di MAK Setup & Ringkasan Pagu */}
+          <Route
+            path="/mak-setup/kro"
+            element={
+              <ProtectedRoute requireRole="keuangan">
+                <MakKroUnit />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/mak-history"
             element={
@@ -237,6 +256,7 @@ export default function AppModule() {
             }
           />
           <Route path="/nomor-surat-kanim" element={<NomorSuratKanim />} />
+          <Route path="/ringkasan-pagu" element={<RingkasanPagu />} />
         </Routes>
       </TransisiHalaman>
     </AppLayout>

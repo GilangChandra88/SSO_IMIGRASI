@@ -16,6 +16,7 @@ import {
   FaFileExcel,
   FaPlus,
   FaTable,
+  FaUsersCog,
 } from 'react-icons/fa';
 import StrukturHierarki from '@/components/StrukturHierarki/StrukturHierarki';
 import { indeksHierarki } from '@/components/StrukturHierarki/hierarkiUtils';
@@ -259,6 +260,15 @@ export default function MakSetup() {
       >
         <FaCopy size={11} />
         Copy Versi
+      </button>
+      <button
+        type="button"
+        className={`${MAK_BTN} cursor-pointer ${T.borderStrong} ${T.ink} ${T.hoverSurface2}`}
+        title="Pasangkan KRO dengan urusan/subseksi (untuk Ringkasan Pagu)"
+        onClick={() => navigate('kro', { state: { tahun, versiId: versi?.id || '' } })}
+      >
+        <FaUsersCog size={11} />
+        Atur KRO
       </button>
       <button
         type="button"

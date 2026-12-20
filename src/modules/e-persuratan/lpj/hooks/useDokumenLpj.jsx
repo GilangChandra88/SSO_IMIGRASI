@@ -6,6 +6,7 @@ import { useUnitKerja } from '@/context/useUnitKerja';
 import { useDipa } from '../../useDipa';
 import { resolveDokumen, tanggalPejabat } from '../utils/dokumenLpj';
 import { cetakBlob, cetakPdf, pdfGabungan, siapkanPdf } from '../utils/cetakPdf';
+import { lengkapiFotoLaporan, perluFotoLaporan } from '../utils/fotoLaporan';
 import DocPreviewPopup from '../ui/DocPreviewPopup';
 import LampiranViewer from '../components/LampiranViewer';
 import PdfGabunganModal from '../components/PdfGabunganModal';
@@ -53,7 +54,16 @@ export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
     unitPegawai: (pegawaiId) => unitById[pegawaiById[pegawaiId]?.unitId],
   };
 
-  const lihat = (item) => setPreview(resolveDokumen(pack, item, konteks));
+  const urutLihat = useRef(0); // abaikan foto yang selesai dimuat setelah pratinjaunya ditutup
+  /** Pratinjau. Laporan Kegiatan tampil dulu, lalu halaman lampiran fotonya menyusul. */
+  const lihat = (item) => {
+    const r = resolveDokumen(pack, item, konteks);
+    const ke = ++urutLihat.current;
+    setPreview(r);
+    if (perluFotoLaporan(r)) {
+      lengkapiFotoLaporan(r).then((l) => urutLihat.current === ke && setPreview(l));
+    }
+  };
 
   const cetak = async (item) => {
     const r = resolveDokumen(pack, item, konteks);
@@ -95,6 +105,7 @@ export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
   /**
    * Cetak beberapa dokumen sekaligus (satu PDF di popup): template PDF + berkas unggahan (mis.
    * scan SP ber-TTE). Dokumen tanpa template (placeholder) dilewati.
+   * @returns {Promise<boolean>} true bila PDF gabungan berhasil ditampilkan
    */
   const cetakSemua = async (items, label = 'Cetak Semua') => {
     const siap = items
@@ -102,13 +113,13 @@ export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
       .filter((r) => r.kind === 'pdf' || (r.kind === 'files' && r.files.length > 0));
     if (!siap.length) {
       showToast?.('Belum ada dokumen yang bisa dicetak.', 'error');
-      return;
+      return false;
     }
     const ke = ++urutGabungan.current;
     setPreview({ kind: 'gabungan', label, url: null });
     try {
       const { blob, gagal } = await pdfGabungan(siap);
-      if (urutGabungan.current !== ke) return; // popup sudah ditutup / diganti
+      if (urutGabungan.current !== ke) return false; // popup sudah ditutup / diganti
       setPreview({ kind: 'gabungan', label, url: URL.createObjectURL(blob) });
       if (gagal) {
         showToast?.(
@@ -116,9 +127,11 @@ export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
           'error',
         );
       }
+      return true;
     } catch {
       if (urutGabungan.current === ke) setPreview(null);
       showToast?.('Gagal menyiapkan dokumen untuk dicetak.', 'error');
+      return false;
     }
   };
 
@@ -128,6 +141,7 @@ export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
 
   const close = () => {
     urutGabungan.current++;
+    urutLihat.current++;
     setPreview(null);
   };
   let modal = null;

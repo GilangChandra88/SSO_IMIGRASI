@@ -1,7 +1,7 @@
 /**
  * Klien HTTP "Agen Scanner": program kecil di PC pengguna (NAPS2.Sdk, .NET) yang mendengarkan
  * di 127.0.0.1 dan menjadi jembatan web ↔ scanner (TWAIN/WIA/eSCL). Browser tidak bisa mengakses
- * scanner sendiri. Pecah PDF & OCR kini dikerjakan di browser (services/pdfWeb.js, ocrWeb.js).
+ * scanner sendiri. Pecah PDF & OCR kini dikerjakan di browser (services/pdfWeb.js, ../ocrWeb.js).
  *
  * Halaman hasil pindaian dikirim sebagai aliran NDJSON (satu objek JSON per baris) supaya
  * tiap halaman bisa tampil begitu selesai, tanpa menunggu seluruh tumpukan kertas.

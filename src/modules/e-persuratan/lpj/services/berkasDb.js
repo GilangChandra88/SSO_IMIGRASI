@@ -201,6 +201,9 @@ export const kunciBagian = (id, bagian, perubahanAkhir, uid) =>
 /** Tandai dokumen sudah dicetak. jalur: `spd.<pegawaiId>` atau `dokumen.<kunciDokumen>`. */
 export const tandaiDicetak = (id, jalur, uid) =>
   simpanBerkas(id, { [`dicetak.${jalur}`]: true }, uid);
+/** Tandai beberapa dokumen sudah dicetak sekaligus (satu simpan), mis. semua SPD pelaksana. */
+export const tandaiDicetakBanyak = (id, daftarJalur, uid) =>
+  simpanBerkas(id, Object.fromEntries(daftarJalur.map((j) => [`dicetak.${j}`, true])), uid);
 
 /** Tambah/lepas Meta berkas di daftar bagian (`laporan.foto`, `lampiran.foto`, `lampiran.nota`). */
 export const tambahKeDaftar = (id, jalur, meta, uid) =>
