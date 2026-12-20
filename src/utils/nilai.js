@@ -10,9 +10,11 @@ export function keRupiah(v) {
   return angka ? Number(angka) : 0;
 }
 
+const ANGKA = new Intl.NumberFormat('id-ID'); // dibuat sekali; membuatnya tiap panggilan mahal
+
 /** Bilangan bulat rupiah → 'Rp 1.500.000'. */
 export function formatRupiah(n, { awalan = 'Rp ' } = {}) {
-  return awalan + new Intl.NumberFormat('id-ID').format(keRupiah(n));
+  return awalan + ANGKA.format(keRupiah(n));
 }
 
 /** Date (default: sekarang) → 'YYYY-MM-DD' menurut zona waktu kantor (WITA). */

@@ -9,9 +9,11 @@ import { indeksKunci, sisaItem, urutNode } from '../../makPohon';
 
 const aktif = (n) => n?.aktif !== false;
 
+const FORMAT_ANGKA = new Intl.NumberFormat('id-ID'); // dibuat sekali, bukan tiap panggilan
+
 /** Rupiah bertanda ('Rp 1.500.000', '−Rp 20.000'); sisa SAKTI bisa minus. */
 export const rupiah = (n) =>
-  `${n < 0 ? '−' : ''}Rp ${new Intl.NumberFormat('id-ID').format(Math.abs(Math.round(n || 0)))}`;
+  `${n < 0 ? '−' : ''}Rp ${FORMAT_ANGKA.format(Math.abs(Math.round(n || 0)))}`;
 
 const ANGKA = ['pagu', 'lock', 'realisasi', 'sisa', 'lpj'];
 
