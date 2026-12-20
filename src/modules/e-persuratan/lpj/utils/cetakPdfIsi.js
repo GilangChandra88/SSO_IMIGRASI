@@ -11,6 +11,7 @@ import { Document, Image, Page, StyleSheet, Text, pdf } from '@react-pdf/rendere
 import { MyPdfDocument } from '@/components/SuratPreview/SuratPreviewCanvas';
 import { isiPlaceholder } from '@/components/SuratPreview/isiPlaceholder';
 import { halamanDariBerkas } from './halamanBerkas';
+import { lengkapiFotoLaporan } from './fotoLaporan';
 
 const dokumenSurat = ({ surat, data, packItem }) =>
   createElement(MyPdfDocument, { surat, data: isiPlaceholder(surat, data), packItem });
@@ -44,7 +45,8 @@ export async function unduhPdf(buatDokumen, namaBerkas) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export const cetakPdf = (dok) => bukaPdf(() => dokumenSurat(dok));
+// Foto Laporan Kegiatan dimuat saat dicetak, jadi lampiran fotonya selalu foto terbaru
+export const cetakPdf = (dok) => bukaPdf(async () => dokumenSurat(await lengkapiFotoLaporan(dok)));
 
 // Halaman untuk berkas unggahan (scan) di dalam cetakan gabungan
 const gayaBerkas = StyleSheet.create({
@@ -100,12 +102,14 @@ async function susunGabungan(daftar) {
         bagian.push(...h.halaman);
       }
     } else {
+      const lengkap = await lengkapiFotoLaporan(dok); // + lampiran foto Laporan Kegiatan
       // MyPdfDocument = <Document> berisi halaman-halaman template; ambil halamannya saja
       bagian.push(
         createElement(
           Fragment,
           { key: i },
-          MyPdfDocument({ ...dok, data: isiPlaceholder(dok.surat, dok.data) }).props.children,
+          MyPdfDocument({ ...lengkap, data: isiPlaceholder(lengkap.surat, lengkap.data) }).props
+            .children,
         ),
       );
     }

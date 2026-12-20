@@ -10,7 +10,8 @@ const MAKS_SISI = 2400; // batas sisi terpanjang (px) per halaman agar memori ti
 
 let pdfjs = null;
 
-function muatPdfjs() {
+/** Muat PDF.js sekali (dipakai juga bacaNomorSurat.js). */
+export function muatPdfjs() {
   if (!pdfjs) {
     pdfjs = Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
       .then(([lib, worker]) => {

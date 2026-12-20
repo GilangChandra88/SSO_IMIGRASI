@@ -36,6 +36,7 @@ export const KOLEKSI = Object.freeze({
   makRekap: 'mak_rekap',
   makDipa: 'mak_dipa',
   makPerubahan: 'mak_perubahan',
+  makKroUnit: 'mak_kro_unit', // pasangan KRO → urusan/subseksi per tahun (Ringkasan Pagu)
 
   // Persuratan
   suratKode: 'surat_kode',

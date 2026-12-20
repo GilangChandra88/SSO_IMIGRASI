@@ -571,11 +571,18 @@ service cloud.firestore {
           && (sebelumnya == '' || terkunci(lama(), sebelumnya))
           && (!terkunci(lama(), b) || (terkunci(baru(), b) && !berkasDiarsip(id))));
     }
+    // Isian editor di atas kertas (format 2): teks bertanda ≤5.000 per bagian, judul ≤300,
+    // "Dikeluarkan di" ≤60, ukuran kertas A4/F4, penanda tangan pelaksana/utama/keduanya.
     function laporanSah(d) {
-      return d.get('laporan', {}).get('foto', []).size() <= 10
+      let l = d.get('laporan', {});
+      return l.get('foto', []).size() <= 10
         && teksLaporan(d, 'pendahuluan') && teksLaporan(d, 'maksud') && teksLaporan(d, 'ruangLingkup')
         && teksLaporan(d, 'pelaksanaan') && teksLaporan(d, 'hasil') && teksLaporan(d, 'kesimpulan')
-        && teksLaporan(d, 'penutup');
+        && teksLaporan(d, 'penutup') && teksLaporan(d, 'dasar') && teksLaporan(d, 'waktuTempat')
+        && teks(l.get('judul', ''), 300) && teks(l.get('tempatTerbit', ''), 60)
+        && l.get('ukuranKertas', 'A4') in ['A4', 'F4']
+        && l.get('ttd', 'pelaksana') in ['pelaksana', 'utama', 'keduanya']
+        && l.get('format', 2) == 2;
     }
     function isiBerubahSah(d, k) {
       return (!k.hasAny(['uraian']) || teksIsi(d.uraian, 220))
@@ -793,6 +800,23 @@ service cloud.firestore {
     function dipaSah(d, t) {
       return tahun(d.tahunAnggaran) && t == string(d.tahunAnggaran)
         && teksIsi(d.nomor, 120) && tanggal(d.tanggal) && idSah(d.tahunNodeId);
+    }
+
+    // Pasangan KRO → urusan/subseksi per tahun anggaran (Ringkasan Pagu); kunci peta = jalur kode KRO
+    function kunciKroUnit() { return ['tahunAnggaran', 'kroUnit'].concat(kunciAudit()); }
+    function kroUnitSah(d, t) {
+      return tahun(d.tahunAnggaran) && t == string(d.tahunAnggaran)
+        && d.kroUnit is map && d.kroUnit.size() <= 500;
+    }
+
+    match /mak_kro_unit/{t} {
+      allow get: if masuk();
+      allow list: if masuk() && batasDaftar(20);
+      allow create: if keuangan() && hanya(kunciKroUnit()) && wajib(kunciKroUnit())
+        && kroUnitSah(baru(), t) && tahunTerbuka(baru()) && auditBuat();
+      allow update: if keuangan() && hanya(kunciKroUnit()) && kroUnitSah(baru(), t)
+        && tahunTerbuka(lama()) && auditUbah();
+      allow delete: if false;
     }
 
     match /mak_dipa/{t} {

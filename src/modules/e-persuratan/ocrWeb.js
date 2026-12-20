@@ -3,6 +3,7 @@
  * agen. Berjalan di web worker sehingga halaman tidak macet. Mesin (WASM) & data bahasa
  * Indonesia + Inggris disajikan dari situs sendiri (`public/ocr/`), bukan CDN luar; dimuat saat
  * OCR pertama dipakai lalu disimpan browser (IndexedDB) untuk pemakaian berikutnya.
+ * Dipakai bersama Scanner dan LPJ (membaca nomor surat dari scan SP ber-TTE).
  */
 
 const BAHASA = ['ind', 'eng'];

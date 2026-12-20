@@ -3,16 +3,18 @@ import {
   FaCheck,
   FaChevronLeft,
   FaCircleNotch,
-  FaInfoCircle,
+  FaEye,
   FaRegSave,
   FaRegTrashAlt,
   FaUpload,
 } from 'react-icons/fa';
 import { formatUkuran } from '@/utils/berkasStorage';
-import BannerEditFase from '../../components/BannerEditFase';
 import { PANJANG } from '@/utils/batas';
-import { LAP_PENUTUP_BAKU, LAP_SECTIONS } from '../../data/masterLpj';
-import { formatTanggal } from '../../utils/formatTanggal';
+import { teksKosong } from '@/utils/teksBerformat';
+import BannerEditFase from '../../components/BannerEditFase';
+import KertasLaporan from '../../components/KertasLaporan';
+import { LAP_SECTIONS } from '../../data/masterLpj';
+import { teksDipa } from '../../../useDipa';
 import {
   ATURAN_UNGGAHAN,
   DAFTAR_GAMBAR,
@@ -21,29 +23,33 @@ import {
   tambahGambar,
 } from '../../services/unggahan';
 import FotoBerkas from '../../components/FotoBerkas';
-import PegawaiPicker from '../../components/PegawaiPicker';
-import PegawaiCards from '../../components/PegawaiCards';
-import Field from '../../ui/Field';
 import TombolKamera from '../../components/TombolKamera';
-import { BTN, FORM, STATUS, T } from '@/utils/uiTokens';
+import { pelaksanaTransaksi, pelaksanaUtamaOf } from '../../utils/lpjLogic';
+import {
+  UKURAN_KERTAS,
+  dasarOtomatis,
+  laporanFormatBaru,
+  waktuTempatOtomatis,
+} from '../../utils/laporanKegiatan';
+import { ADMIN, BTN, FORM, T } from '@/utils/uiTokens';
 import { ANIM, hapusBaris } from '@/utils/animasi';
 
 const MAKS_FOTO = DAFTAR_GAMBAR.laporan.maks;
 const UKURAN_FOTO = formatUkuran(ATURAN_UNGGAHAN.laporan.maksByte);
 
-// Petunjuk singkat di bawah isian Laporan Kegiatan
-const HINT_LAP = {
-  hasil: 'Satu baris = satu poin bernomor di Laporan Kegiatan',
-  penutup: 'Boleh dikosongkan — dicetak kalimat penutup baku seperti contoh di kolom',
-};
+// Isian teks laporan yang dibatasi panjangnya (sama dengan rules)
+const ISIAN_TEKS = [...LAP_SECTIONS.map(([key]) => key), 'dasar', 'waktuTempat'];
 
 /**
- * Fase 4 — Laporan Kegiatan + foto dokumentasi, lalu berkas diselesaikan. Foto langsung tersimpan
- * begitu terunggah (diperkecil otomatis); teks laporan ikut simpan otomatis form.
+ * Fase 4 — Laporan Kegiatan diketik langsung di atas kertas (purwarupa "Laporan Kegiatan") +
+ * foto dokumentasi, lalu berkas diselesaikan. Foto langsung tersimpan begitu terunggah
+ * (diperkecil otomatis); teks laporan ikut simpan otomatis form. Isian lama (teks biasa) diubah
+ * ke teks bertanda saat pertama kali disunting (laporanFormatBaru).
  */
 export default function StepLaporan({ ctx }) {
   const {
     pack,
+    packView,
     pf,
     setPf,
     errors,
@@ -54,17 +60,30 @@ export default function StepLaporan({ ctx }) {
     closeConfirm,
     showToast,
     user,
-    pegawai,
-    loadingPeg,
+    dok,
   } = ctx;
-  // Surat Perintah & SPD sudah final; foto selalu dari berkas live
-  const sp = pack.sp || {};
-  const spd = pack.spd || {};
-  const lap = pf.laporan;
+  const judulAwal = pack.uraian || '';
+  const lap = laporanFormatBaru(pf.laporan, { judul: judulAwal });
   const fotos = pack.laporan?.foto || [];
   const fotoRoom = MAKS_FOTO - fotos.length;
   const [uploading, setUploading] = useState(false);
-  const setLap = (patch) => setPf((prev) => ({ ...prev, laporan: { ...prev.laporan, ...patch } }));
+  const setLap = (patch) => {
+    setPf((prev) => ({
+      ...prev,
+      laporan: { ...laporanFormatBaru(prev.laporan, { judul: judulAwal }), ...patch },
+    }));
+    // Galat isian yang disunting hilang begitu diisi
+    const key = Object.keys(patch)[0];
+    if (errors[key]) setErrors({ ...errors, [key]: undefined });
+  };
+
+  // Isi otomatis A.4 Dasar (SP + DIPA) & B.2 Waktu dan Tempat (SPD); penanda tangan dari SPBy
+  const sp = packView.sp || {};
+  const dasarAuto = dasarOtomatis([
+    ...(sp.dasar || []).filter(Boolean),
+    teksDipa(dok.konteks?.dipa),
+  ]);
+  const waktuAuto = waktuTempatOtomatis(packView.spd || {});
 
   async function handleFotoFiles(fileList) {
     const files = Array.from(fileList || []);
@@ -112,10 +131,15 @@ export default function StepLaporan({ ctx }) {
   function handleSelesai() {
     const e = {};
     if (!lap.tanggalLaporan) e.tanggalLaporan = 'Wajib diisi';
+    if (!String(lap.judul || '').trim()) e.judul = 'Judul laporan wajib diisi';
     LAP_SECTIONS.forEach(([key, , required]) => {
-      if (required && !String(lap[key] || '').trim()) e[key] = 'Wajib diisi';
+      if (required && teksKosong(lap[key])) e[key] = 'Wajib diisi';
     });
-    if (!lap.penandatangan) e.penandatangan = 'Pilih penanda tangan';
+    ISIAN_TEKS.forEach((key) => {
+      if (String(lap[key] || '').length > PANJANG.teksLaporan) {
+        e[key] = `Maksimal ${PANJANG.teksLaporan.toLocaleString('id-ID')} karakter`;
+      }
+    });
     if (tandaiGalat(e)) return;
     if (sudahSelesai) {
       ctx.simpanPerubahan(ctx.pfRef.current, 'Perubahan Laporan Kegiatan tersimpan.');
@@ -144,90 +168,59 @@ export default function StepLaporan({ ctx }) {
     });
   }
 
+  const ukuran = lap.ukuranKertas === 'F4' ? 'F4' : 'A4';
+
   return (
     <>
       {sudahSelesai && <BannerEditFase label="Laporan Kegiatan" />}
-      <div className={FORM.cardMuted}>
-        <div className={`text-[11px] font-bold uppercase tracking-[.06em] mb-1.5 ${T.ink2}`}>
-          Konteks · read-only
-        </div>
-        <div className={`flex flex-wrap gap-x-5 gap-y-1 text-[13px] ${T.ink}`}>
-          <span>
-            <span className={T.inkMuted}>Tujuan:</span> <strong>{spd.tujuan || '—'}</strong>
-          </span>
-          <span>
-            <span className={T.inkMuted}>Tanggal:</span>{' '}
-            <strong>
-              {formatTanggal(spd.berangkat)} s/d {formatTanggal(spd.kembali)}
-            </strong>
-          </span>
-          <span>
-            <span className={T.inkMuted}>Pelaksana:</span>{' '}
-            <strong>{(sp.kepada || []).map((p) => p.nama).join(', ') || '—'}</strong>
-          </span>
-        </div>
-      </div>
 
-      <div className={FORM.card}>
-        <h3 className={`${FORM.cardTitle} mb-4`}>Laporan Kegiatan Perjalanan Dinas</h3>
-        <Field label="Tanggal Laporan" htmlFor="lap-tanggal" required err={errors.tanggalLaporan}>
-          <input
-            id="lap-tanggal"
-            type="date"
-            value={lap.tanggalLaporan}
-            onChange={(e) => setLap({ tanggalLaporan: e.target.value })}
-            className={`${FORM.input} ${errors.tanggalLaporan ? FORM.borderErr : FORM.borderOk} max-w-[240px]`}
-          />
-        </Field>
-        <p
-          className={`flex items-start gap-2 px-3 py-2 mb-3.5 rounded-lg border text-xs ${STATUS.infoBg} ${STATUS.infoBorder} ${STATUS.infoInk}`}
-        >
-          <FaInfoCircle size={13} className="shrink-0 mt-px" />
-          <span>
-            A.4 Dasar, B.1 Pelaksana Kegiatan, dan B.2 Waktu dan Tempat Kegiatan terisi otomatis
-            dari Surat Perintah &amp; SPD.
-          </span>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <p className={`text-[13px] ${T.inkMuted} max-w-[520px]`}>
+          Klik langsung pada kertas untuk mengisi laporan. Bagian bertanda{' '}
+          <span className="text-[#ef4444]">*</span> wajib diisi; A.4 Dasar, B.1 Pelaksana, dan B.2
+          Waktu &amp; Tempat terisi otomatis dari Surat Perintah &amp; SPD.
         </p>
-        {LAP_SECTIONS.map(([key, label, required]) => (
-          <Field
-            key={key}
-            label={label}
-            htmlFor={`lap-${key}`}
-            required={required}
-            err={errors[key]}
-            hint={HINT_LAP[key]}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`text-[12.5px] font-semibold ${T.ink2}`}>Ukuran kertas</span>
+          <div className={ADMIN.seg} role="radiogroup" aria-label="Ukuran kertas">
+            {Object.entries(UKURAN_KERTAS).map(([kode, u]) => (
+              <button
+                key={kode}
+                type="button"
+                role="radio"
+                aria-checked={ukuran === kode}
+                title={u.keterangan}
+                onClick={() => setLap({ ukuranKertas: kode })}
+                className={ukuran === kode ? ADMIN.segActive : ADMIN.segBtn}
+              >
+                {u.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className={BTN.sm}
+            onClick={() => dok.lihat({ key: 'laporan', label: 'Laporan Kegiatan' })}
           >
-            {/* Tinggi kolom mengikuti panjang teks (tanpa gulir di dalam kolom) */}
-            <textarea
-              id={`lap-${key}`}
-              value={lap[key] || ''}
-              maxLength={PANJANG.teksLaporan}
-              placeholder={key === 'penutup' ? LAP_PENUTUP_BAKU : undefined}
-              onChange={(e) => setLap({ [key]: e.target.value })}
-              className={`${FORM.textarea} !min-h-[90px] field-sizing-content ${errors[key] ? FORM.borderErr : FORM.borderOk}`}
-            />
-          </Field>
-        ))}
+            <FaEye size={12} /> Lihat PDF
+          </button>
+        </div>
       </div>
 
-      <div className={FORM.card}>
-        <h3 className={`${FORM.cardTitle} mb-4`}>Penanda Tangan Laporan</h3>
-        <Field label="Pegawai" required err={errors.penandatangan}>
-          <PegawaiPicker
-            pegawai={pegawai}
-            loading={loadingPeg}
-            selected={lap.penandatangan ? [lap.penandatangan] : []}
-            onChange={(refs) => setLap({ penandatangan: refs[refs.length - 1] || null })}
-            err={!!errors.penandatangan}
-          />
-        </Field>
-        {lap.penandatangan && (
-          <div className="mb-3.5">
-            <PegawaiCards
-              list={[lap.penandatangan]}
-              onHapus={() => setLap({ penandatangan: null })}
-            />
-          </div>
+      <div className="mb-3.5">
+        <KertasLaporan
+          lap={lap}
+          ubah={setLap}
+          errors={errors}
+          uraian={judulAwal}
+          pelaksana={sp.kepada || []}
+          penandaTangan={pelaksanaTransaksi(packView)}
+          utama={pelaksanaUtamaOf(packView)}
+          dasarAuto={dasarAuto}
+          waktuAuto={waktuAuto}
+        />
+        {Object.values(errors).some(Boolean) && (
+          <p className={FORM.err}>Masih ada bagian wajib yang kosong (ditandai merah di kertas).</p>
         )}
       </div>
 

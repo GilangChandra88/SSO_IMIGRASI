@@ -12,6 +12,7 @@ import {
   Path,
 } from '@react-pdf/renderer';
 import { pangkatBergolongan } from '@/utils/dataPegawai';
+import { nomorButir, uraiTeks } from '@/utils/teksBerformat';
 import { isiPlaceholder } from './isiPlaceholder';
 import { lebarKolomTtd, lebarKotakTtd, ukuranMuat } from './lebarTeks';
 
@@ -397,7 +398,7 @@ const LampiranSuratPerintah = ({ data }) => {
     const [nama, nip, pangkat, jabatan] = p.split('\n');
     const isi = (baris, awalan) => baris?.replace(awalan, '') || '-';
     return (
-      <View key={i} style={{ flexDirection: 'row', marginBottom: 3 }} wrap={false}>
+      <View key={i} style={{ flexDirection: 'row', marginBottom: 12 }} wrap={false}>
         <Text style={{ width: 28 }}>{i + 1}.</Text>
         <View style={{ flex: 1 }}>
           {[
@@ -406,9 +407,9 @@ const LampiranSuratPerintah = ({ data }) => {
             ['Pangkat / Gol Ruang', pangkatBergolongan(isi(pangkat, 'Pangkat: '))],
             ['Jabatan', isi(jabatan, 'Jabatan: ')],
           ].map(([label, nilai]) => (
-            <View key={label} style={{ flexDirection: 'row' }}>
+            <View key={label} style={{ flexDirection: 'row', marginBottom: 1 }}>
               <Text style={{ width: 120 }}>{label}</Text>
-              <Text style={styles.colonCol}>:</Text>
+              <Text style={{ width: 14 }}>:</Text>
               <Text
                 style={{ flex: 1, fontFamily: label === 'Nama' ? 'Times-Bold' : 'Times-Roman' }}
               >
@@ -421,8 +422,8 @@ const LampiranSuratPerintah = ({ data }) => {
     );
   });
   return (
-    <Page size="A4" style={[styles.page, { lineHeight: 1.3 }]}>
-      <View style={{ marginLeft: 150, marginBottom: 14 }}>
+    <Page size="A4" style={styles.page}>
+      <View style={{ marginLeft: 150, marginBottom: 22 }}>
         <Text>LAMPIRAN</Text>
         <Text>
           Surat Perintah {jabatanSP(data['kategori_pejabat']).ttd} Kantor Imigrasi Kelas II TPI
@@ -438,7 +439,7 @@ const LampiranSuratPerintah = ({ data }) => {
           </View>
         ))}
       </View>
-      <Text style={{ fontFamily: 'Times-Bold', textAlign: 'center', marginBottom: 10 }}>
+      <Text style={{ fontFamily: 'Times-Bold', textAlign: 'center', marginBottom: 16 }}>
         DAFTAR PEGAWAI YANG DITUGASKAN
       </Text>
       {daftar.slice(0, -1)}
@@ -2749,6 +2750,18 @@ const lapStyles = StyleSheet.create({
   ttdJudul: { textAlign: 'center', marginTop: 10 },
   ttdBaris: { flexDirection: 'row', justifyContent: 'center' },
   ttdKolom: { width: '50%', alignItems: 'center', paddingHorizontal: 8, marginTop: 6 },
+  // Lampiran foto dokumentasi: 2 kolom × 3 baris per halaman A4
+  fotoBaris: { flexDirection: 'row', justifyContent: 'center', marginTop: 10 },
+  fotoKolom: { width: '50%', paddingHorizontal: 6, alignItems: 'center' },
+  foto: {
+    width: '100%',
+    height: 200,
+    objectFit: 'contain',
+    borderWidth: 0.6,
+    borderColor: '#9CA3AF',
+  },
+  fotoGagal: { justifyContent: 'center', alignItems: 'center', color: '#6B7280', fontSize: 9 },
+  fotoKet: { marginTop: 3, fontSize: 9.5, textAlign: 'center' },
 });
 
 /**
@@ -2816,7 +2829,57 @@ const ParagrafLap = ({ teks, kosong }) => {
   ));
 };
 
+// Teks bertanda (format 2, editor di atas kertas): paragraf rata kanan-kiri dengan inden baris
+// pertama, daftar butir/angka/huruf bertingkat, serta tebal/miring/garis bawah.
+const FONT_LAP = {
+  '': 'Helvetica',
+  b: 'Helvetica-Bold',
+  i: 'Helvetica-Oblique',
+  bi: 'Helvetica-BoldOblique',
+};
+
+const PotonganLap = ({ isi }) =>
+  isi.map((p, k) => (
+    <Text
+      key={k}
+      style={{
+        fontFamily: FONT_LAP[`${p.b ? 'b' : ''}${p.i ? 'i' : ''}`],
+        textDecoration: p.u ? 'underline' : 'none',
+      }}
+    >
+      {p.teks}
+    </Text>
+  ));
+
+const TeksLap = ({ teks, kosong }) => {
+  const blok = uraiTeks(teks);
+  if (!blok.length) return <Text style={lapStyles.paragraf}>{kosong}</Text>;
+  const nomor = nomorButir(blok);
+  return blok.map((b, k) =>
+    b.jenis === 'li' ? (
+      <View key={k} style={[lapStyles.baris, { marginLeft: b.tingkat * 18 }]}>
+        <Text style={lapStyles.nomor}>{nomor[k]}</Text>
+        <Text style={lapStyles.isi}>
+          <PotonganLap isi={b.isi} />
+        </Text>
+      </View>
+    ) : (
+      <Text key={k} style={lapStyles.paragraf}>
+        {/* textIndent baru berlaku bila anak pertama berupa teks, bukan <Text> bersarang */}
+        {'\u200b'}
+        <PotonganLap isi={b.isi} />
+      </Text>
+    ),
+  );
+};
+
+// F4 / Folio 21,5 × 33 cm (pt)
+const UKURAN_F4 = [609.45, 935.43];
+
 const LaporanKegiatan = ({ data }) => {
+  // format 2 = isian teks bertanda dari editor di atas kertas; berkas lama memakai aturan lama
+  const baru = data.lap_format === 2;
+  const Isi = baru ? TeksLap : ParagrafLap;
   const dasar = (Array.isArray(data.dasar) ? data.dasar : []).filter(Boolean);
   const pelaksana = Array.isArray(data.pegawai_list) ? data.pegawai_list : [];
   const hasil = barisIsi(data.lap_hasil);
@@ -2845,27 +2908,37 @@ const LaporanKegiatan = ({ data }) => {
     );
   });
 
-  // B.2 Waktu dan Tempat: dari tanggal berangkat–kembali & tujuan SPD
+  // B.2 Waktu dan Tempat: dari tanggal berangkat–kembali & tujuan SPD (format 2: bisa disunting)
   const berangkat = data.tanggal_berangkat;
   const kembali = data.tanggal_kembali;
   const waktu = berangkat
     ? `${fmtTanggalPanjang(berangkat)}${kembali && kembali !== berangkat ? ` s.d. ${fmtTanggalPanjang(kembali)}` : ''}`
     : '[Tanggal kegiatan]';
-  const waktuTempat = `Kegiatan dilaksanakan pada tanggal ${waktu} bertempat di ${data.tempat_tujuan || '[Tempat kegiatan]'}.`;
+  const waktuTempat = baru
+    ? data.lap_waktu_tempat
+    : `Kegiatan dilaksanakan pada tanggal ${waktu} bertempat di ${data.tempat_tujuan || '[Tempat kegiatan]'}.`;
 
   // D. Simpulan dan Saran (berkas lama: isian Rekomendasi ikut dicetak di sini)
-  const simpulan = [data.lap_kesimpulan, data.lap_rekomendasi].filter(Boolean).join('\n');
+  const simpulan = baru
+    ? data.lap_kesimpulan
+    : [data.lap_kesimpulan, data.lap_rekomendasi].filter(Boolean).join('\n');
 
-  // TTD setiap pelaksana: satu pelaksana di kanan seperti biasa; lebih dari satu disusun dua
-  // kolom bernomor (baris ganjil terakhir di tengah). Tanpa pelaksana: pakai penanda tangan lama.
-  const penandaTangan = pelaksana.length ? pelaksana : [data.lap_ttd];
-  const barisTtd = [];
-  for (let i = 0; i < penandaTangan.length; i += 2) barisTtd.push(penandaTangan.slice(i, i + 2));
+  // Penanda tangan. Berkas lama: setiap pelaksana Surat Perintah (tanpa pelaksana: penanda tangan
+  // lama). Format 2 menurut pilihan di form: semua pelaksana yang ada di SPBy, penanggung jawab
+  // (pelaksana utama), atau keduanya (penanggung jawab di blok terpisah di bawahnya).
+  const mode = baru ? data.lap_ttd_mode || 'pelaksana' : 'pelaksana';
+  const daftarTtd = baru
+    ? Array.isArray(data.lap_ttd_pelaksana) && data.lap_ttd_pelaksana.length
+      ? data.lap_ttd_pelaksana
+      : pelaksana
+    : pelaksana.length
+      ? pelaksana
+      : [data.lap_ttd];
   const tempatTanggal = (
     <>
       <View style={{ flexDirection: 'row' }}>
         <Text style={lapStyles.ttdLabel}>Dikeluarkan di</Text>
-        <Text>: Singaraja</Text>
+        <Text>: {data.lap_tempat_terbit || 'Singaraja'}</Text>
       </View>
       <View style={{ flexDirection: 'row' }}>
         <Text style={lapStyles.ttdLabel}>Pada tanggal</Text>
@@ -2883,85 +2956,146 @@ const LaporanKegiatan = ({ data }) => {
     </View>
   );
 
-  return (
-    <Page size="A4" style={lapStyles.page}>
-      <KopSurat />
-      <Text style={lapStyles.judul}>LAPORAN KEGIATAN</Text>
-      <Text style={lapStyles.subjudul}>{data.lap_judul || '[Judul Kegiatan]'}</Text>
-
-      <BagianLap huruf="A" judul="Pendahuluan">
-        <SubPoinLap no={1} judul="Umum" utuh>
-          <ParagrafLap teks={data.lap_pendahuluan} kosong="[Umum]" />
-        </SubPoinLap>
-        <SubPoinLap no={2} judul="Maksud dan Tujuan" utuh>
-          <ParagrafLap teks={data.lap_maksud} kosong="[Maksud dan tujuan]" />
-        </SubPoinLap>
-        <SubPoinLap no={3} judul="Ruang Lingkup" utuh>
-          <ParagrafLap teks={data.lap_ruang_lingkup} kosong="[Ruang lingkup]" />
-        </SubPoinLap>
-        <SubPoinLap no={4} judul="Dasar">
-          <DaftarLap items={dasar.length ? dasar : ['[Dasar]']} penanda={huruf} />
-        </SubPoinLap>
-      </BagianLap>
-
-      <BagianLap huruf="B" judul="Kegiatan yang dilaksanakan">
-        <SubPoinLap no={1} judul="Pelaksana Kegiatan" pembuka={kartuPelaksana[0]}>
-          {kartuPelaksana.slice(1)}
-        </SubPoinLap>
-        <SubPoinLap no={2} judul="Waktu dan Tempat Kegiatan" utuh>
-          <ParagrafLap teks={waktuTempat} />
-        </SubPoinLap>
-        <SubPoinLap no={3} judul="Uraian Kegiatan">
-          <ParagrafLap teks={data.lap_pelaksanaan} kosong="[Uraian kegiatan]" />
-        </SubPoinLap>
-      </BagianLap>
-
-      <BagianLap huruf="C" judul="Hasil yang dicapai">
-        {hasil.length > 1 ? (
-          <DaftarLap items={hasil} penanda={(i) => `${i + 1}.`} />
-        ) : (
-          <ParagrafLap teks={hasil[0] && tanpaNomor(hasil[0])} kosong="[Hasil yang dicapai]" />
-        )}
-      </BagianLap>
-
-      <BagianLap huruf="D" judul="Simpulan dan Saran" utuh>
-        <ParagrafLap teks={simpulan} kosong="[Simpulan dan saran]" />
-      </BagianLap>
-
-      <BagianLap huruf="E" judul="Penutup" utuh>
-        <ParagrafLap teks={data.lap_penutup} kosong="[Penutup]" />
-      </BagianLap>
-
-      {penandaTangan.length === 1 ? (
-        // Rata kanan (bawaan 48% lebar isi), melebar ke kiri bila nama panjang
-        <KotakTtd
-          style={{ marginTop: 20 }}
-          min={230}
-          maks={480}
-          baris={[
-            [String(penandaTangan[0] || '').split('\n')[0], 'Helvetica', 10.5],
-            ['Pegawai yang Melaksanakan Tugas,', 'Helvetica', 10.5],
-          ]}
-        >
-          {(lebar) => (
-            <>
-              {tempatTanggal}
-              <Text style={{ marginTop: 6 }}>Pegawai yang Melaksanakan Tugas,</Text>
-              <TtdPelaksana pegawai={penandaTangan[0]} lebar={lebar} />
-            </>
-          )}
-        </KotakTtd>
-      ) : (
+  // Satu penanda tangan rata kanan (bawaan 48% lebar isi), melebar ke kiri bila nama panjang
+  const ttdTunggal = (pegawai, judul, bertanggal, gaya) => (
+    <KotakTtd
+      style={gaya}
+      min={230}
+      maks={480}
+      baris={[
+        [String(pegawai || '').split('\n')[0], 'Helvetica', 10.5],
+        [judul, 'Helvetica', 10.5],
+      ]}
+    >
+      {(lebar) => (
         <>
-          {/* Tempat/tanggal + judul tidak boleh terpisah dari baris TTD pertama */}
-          <View wrap={false}>
-            <View style={lapStyles.ttd}>{tempatTanggal}</View>
-            <Text style={lapStyles.ttdJudul}>Pegawai yang Melaksanakan Tugas,</Text>
-            {rowTtd(barisTtd[0], 0)}
-          </View>
-          {barisTtd.slice(1).map((baris, r) => rowTtd(baris, r + 1))}
+          {bertanggal && tempatTanggal}
+          <Text style={bertanggal ? { marginTop: 6 } : undefined}>{judul}</Text>
+          <TtdPelaksana pegawai={pegawai} lebar={lebar} />
         </>
       )}
+    </KotakTtd>
+  );
+
+  // Semua pelaksana: satu orang di kanan; lebih dari satu disusun dua kolom bernomor (baris
+  // ganjil terakhir di tengah)
+  const ttdPelaksana = () => {
+    if (daftarTtd.length === 1) {
+      return ttdTunggal(daftarTtd[0], 'Pegawai yang Melaksanakan Tugas,', true, { marginTop: 20 });
+    }
+    const barisTtd = [];
+    for (let i = 0; i < daftarTtd.length; i += 2) barisTtd.push(daftarTtd.slice(i, i + 2));
+    return (
+      <>
+        {/* Tempat/tanggal + judul tidak boleh terpisah dari baris TTD pertama */}
+        <View wrap={false}>
+          <View style={lapStyles.ttd}>{tempatTanggal}</View>
+          <Text style={lapStyles.ttdJudul}>Pegawai yang Melaksanakan Tugas,</Text>
+          {rowTtd(barisTtd[0], 0)}
+        </View>
+        {barisTtd.slice(1).map((baris, r) => rowTtd(baris, r + 1))}
+      </>
+    );
+  };
+
+  const ukuran = baru && data.lap_ukuran === 'F4' ? UKURAN_F4 : 'A4';
+  return (
+    <>
+      <Page size={ukuran} style={lapStyles.page}>
+        <KopSurat />
+        <Text style={lapStyles.judul}>LAPORAN KEGIATAN</Text>
+        <Text style={lapStyles.subjudul}>{data.lap_judul || '[Judul Kegiatan]'}</Text>
+
+        <BagianLap huruf="A" judul="Pendahuluan">
+          <SubPoinLap no={1} judul="Umum" utuh>
+            <Isi teks={data.lap_pendahuluan} kosong="[Umum]" />
+          </SubPoinLap>
+          <SubPoinLap no={2} judul="Maksud dan Tujuan" utuh>
+            <Isi teks={data.lap_maksud} kosong="[Maksud dan tujuan]" />
+          </SubPoinLap>
+          <SubPoinLap no={3} judul="Ruang Lingkup" utuh>
+            <Isi teks={data.lap_ruang_lingkup} kosong="[Ruang lingkup]" />
+          </SubPoinLap>
+          <SubPoinLap no={4} judul="Dasar">
+            {baru ? (
+              <TeksLap teks={data.lap_dasar} kosong="[Dasar]" />
+            ) : (
+              <DaftarLap items={dasar.length ? dasar : ['[Dasar]']} penanda={huruf} />
+            )}
+          </SubPoinLap>
+        </BagianLap>
+
+        <BagianLap huruf="B" judul="Kegiatan yang dilaksanakan">
+          <SubPoinLap no={1} judul="Pelaksana Kegiatan" pembuka={kartuPelaksana[0]}>
+            {kartuPelaksana.slice(1)}
+          </SubPoinLap>
+          <SubPoinLap no={2} judul="Waktu dan Tempat Kegiatan" utuh>
+            <Isi teks={waktuTempat} kosong="[Waktu dan tempat kegiatan]" />
+          </SubPoinLap>
+          <SubPoinLap no={3} judul="Uraian Kegiatan">
+            <Isi teks={data.lap_pelaksanaan} kosong="[Uraian kegiatan]" />
+          </SubPoinLap>
+        </BagianLap>
+
+        <BagianLap huruf="C" judul="Hasil yang dicapai">
+          {baru ? (
+            <TeksLap teks={data.lap_hasil} kosong="[Hasil yang dicapai]" />
+          ) : hasil.length > 1 ? (
+            <DaftarLap items={hasil} penanda={(i) => `${i + 1}.`} />
+          ) : (
+            <ParagrafLap teks={hasil[0] && tanpaNomor(hasil[0])} kosong="[Hasil yang dicapai]" />
+          )}
+        </BagianLap>
+
+        <BagianLap huruf="D" judul="Simpulan dan Saran" utuh>
+          <Isi teks={simpulan} kosong="[Simpulan dan saran]" />
+        </BagianLap>
+
+        <BagianLap huruf="E" judul="Penutup" utuh>
+          <Isi teks={data.lap_penutup} kosong="[Penutup]" />
+        </BagianLap>
+
+        {mode === 'utama'
+          ? ttdTunggal(data.pelaksana_utama, 'Penanggung Jawab,', true, { marginTop: 20 })
+          : ttdPelaksana()}
+        {mode === 'keduanya' &&
+          ttdTunggal(data.pelaksana_utama, 'Penanggung Jawab,', false, { marginTop: 18 })}
+      </Page>
+      <LampiranFotoLaporan data={data} ukuran={ukuran} />
+    </>
+  );
+};
+
+/**
+ * Halaman lampiran foto dokumentasi Laporan Kegiatan (`data.lap_foto`: data URL per foto, diisi
+ * modul LPJ tepat sebelum PDF disusun; `null` = foto gagal dimuat). 2 foto per baris, baris
+ * tidak terpotong antarhalaman. Tanpa foto → tidak ada halaman.
+ */
+const LampiranFotoLaporan = ({ data, ukuran }) => {
+  const foto = Array.isArray(data.lap_foto) ? data.lap_foto : [];
+  if (!foto.length) return null;
+  const baris = [];
+  for (let i = 0; i < foto.length; i += 2) baris.push(foto.slice(i, i + 2));
+  return (
+    <Page size={ukuran} style={lapStyles.page}>
+      <Text style={lapStyles.judul}>LAMPIRAN DOKUMENTASI KEGIATAN</Text>
+      <Text style={lapStyles.subjudul}>{data.lap_judul || '[Judul Kegiatan]'}</Text>
+      {baris.map((isi, r) => (
+        <View key={r} style={lapStyles.fotoBaris} wrap={false}>
+          {isi.map((src, k) => (
+            <View key={k} style={lapStyles.fotoKolom}>
+              {src ? (
+                <Image src={src} style={lapStyles.foto} />
+              ) : (
+                <View style={[lapStyles.foto, lapStyles.fotoGagal]}>
+                  <Text>[Foto tidak dapat dimuat]</Text>
+                </View>
+              )}
+              <Text style={lapStyles.fotoKet}>Foto {r * 2 + k + 1}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
     </Page>
   );
 };

@@ -60,6 +60,7 @@ import TombolBuat from '../components/TombolBuat';
 import KilauFase from '../components/KilauFase';
 import RingkasanBerkas, { InfoBerkasKop } from '../components/RingkasanBerkas';
 import BuktiPengeluaran from '../components/BuktiPengeluaran';
+import FotoKegiatan from '../components/FotoKegiatan';
 import FaseProgresBerkas from '../components/FaseProgresBerkas';
 import ProgressBar from '../ui/ProgressBar';
 import { punyaTemplatePdf } from '../utils/dokumenLpj';
@@ -408,6 +409,16 @@ export default function PackDetail({ packId }) {
                       bisaEdit={canEdit}
                     />
                   ))}
+                  {/* Fase 4 Perjadin: foto kegiatan (= lampiran PDF Laporan Kegiatan), tampil
+                      setelah laporan selesai; masih bisa ditambah/dihapus sampai diarsip */}
+                  {isPerjadin(pack) && stage.num === 4 && terkunci(pack, 'laporan') && (
+                    <FotoKegiatan
+                      pack={pack}
+                      user={user}
+                      bisaEdit={canEdit}
+                      showToast={showToast}
+                    />
+                  )}
                   {/* Fase 4 Perjadin: bukti pengeluaran per pelaksana (opsional) */}
                   {isPerjadin(pack) && stage.num === 4 && (
                     <BuktiPengeluaran pack={pack} user={user} showToast={showToast} />

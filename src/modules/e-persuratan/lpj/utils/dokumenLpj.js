@@ -12,9 +12,18 @@ import {
   lpjIdOf,
   makOf,
   pelaksanaOf,
+  pelaksanaTransaksi,
   pelaksanaUtamaOf,
   transaksiTercetak,
 } from './lpjLogic';
+import {
+  FORMAT_LAPORAN,
+  TTD_LAPORAN,
+  dasarOtomatis,
+  isiAtauOtomatis,
+  waktuTempatOtomatis,
+} from './laporanKegiatan';
+import { teksKosong } from '@/utils/teksBerformat';
 import { dataLembar } from './verifikasiLogic';
 
 // Dokumen yang sudah punya template PDF (key dokumen → id definisi surat)
@@ -125,6 +134,7 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
   const spd = pack.spd || {};
   const lpj = pack.lpj || {};
   const lap = pack.laporan || {};
+  const dasarSp = [...(sp.dasar || []).filter(Boolean), teksDipa(dipa)];
   return {
     ...data,
     // "Untuk Pembayaran" Kwitansi & SPBy serta kolom Uraian Kegiatan Nota Dinas (dokumen Fase 3)
@@ -133,7 +143,7 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
     // Surat Perintah (nomor & tanggal resmi dari TTE Srikandi)
     nomor_sp: tte.nomorSurat || '',
     menimbang: sp.menimbang || '',
-    dasar: [...(sp.dasar || []).filter(Boolean), teksDipa(dipa)],
+    dasar: dasarSp,
     kegiatan_poin_1: (sp.untuk || [])[0] || '',
     tempat_terbit: 'Singaraja',
     tanggal_sp: tte.tanggalSurat || '',
@@ -157,8 +167,19 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
     tanggal_dikeluarkan: spd.tanggal || '',
     // LPJ & SPBy
     tanggal_spby: lpj.tanggalLpj || '',
-    // Laporan Kegiatan (dasar, maksud, dan pegawai_list dipakai juga)
-    lap_judul: pack.uraian || '',
+    // Laporan Kegiatan (dasar, maksud, dan pegawai_list dipakai juga). format 2 = isian teks
+    // bertanda dari editor di atas kertas; berkas lama tetap dicetak dengan aturan lama.
+    lap_format: lap.format === FORMAT_LAPORAN ? FORMAT_LAPORAN : 1,
+    lap_judul: String(lap.judul || '').trim() || pack.uraian || '',
+    lap_dasar: isiAtauOtomatis(lap.dasar, dasarOtomatis(dasarSp)),
+    lap_waktu_tempat: isiAtauOtomatis(lap.waktuTempat, waktuTempatOtomatis(spd)),
+    lap_tempat_terbit: String(lap.tempatTerbit || '').trim() || 'Singaraja',
+    lap_ukuran: lap.ukuranKertas === 'F4' ? 'F4' : 'A4',
+    lap_ttd_mode: TTD_LAPORAN.some(([k]) => k === lap.ttd) ? lap.ttd : 'pelaksana',
+    // Penanda tangan "Semua pelaksana" = pelaksana yang tercantum di SPBy (Detail Transaksi)
+    lap_ttd_pelaksana: (pelaksanaTransaksi(pack).length ? pelaksanaTransaksi(pack) : pelaksana).map(
+      formatPegawai,
+    ),
     lap_tanggal: lap.tanggalLaporan || '',
     lap_pendahuluan: lap.pendahuluan || '', // A.1 Umum
     lap_maksud: lap.maksud || '',
@@ -166,8 +187,11 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
     lap_pelaksanaan: lap.pelaksanaan || '', // B.3 Uraian Kegiatan
     lap_hasil: lap.hasil || '',
     lap_kesimpulan: lap.kesimpulan || '',
-    lap_penutup: lap.penutup || LAP_PENUTUP_BAKU,
+    lap_penutup: teksKosong(lap.penutup) ? LAP_PENUTUP_BAKU : lap.penutup,
     lap_ttd: lap.penandatangan ? formatPegawai(lap.penandatangan) : '',
+    // Foto dokumentasi → halaman lampiran Laporan Kegiatan. Hanya Meta; gambarnya dimuat
+    // lengkapiFotoLaporan (utils/fotoLaporan.js) tepat sebelum PDF disusun.
+    lap_foto_berkas: lap.foto || [],
   };
 }
 

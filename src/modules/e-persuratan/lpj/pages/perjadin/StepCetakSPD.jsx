@@ -1,16 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   FaCheck,
   FaChevronLeft,
+  FaCircleNotch,
   FaDownload,
   FaInfoCircle,
+  FaPrint,
   FaRegClock,
   FaRegEye,
 } from 'react-icons/fa';
 import { pesanGalat } from '@/utils/pesanGalat';
 import { BTN, FORM, NAVY, STATUS, T } from '@/utils/uiTokens';
 import { ANIM } from '@/utils/animasi';
-import { tandaiDicetak } from '../../services/berkasDb';
+import { tandaiDicetak, tandaiDicetakBanyak } from '../../services/berkasDb';
 
 const inisial = (nama) =>
   String(nama || '')
@@ -39,6 +41,23 @@ export default function StepCetakSPD({ ctx }) {
     label: `SPD — ${p.nama}`,
   });
 
+  // Cetak Semua: SPD semua pelaksana digabung jadi satu PDF di popup (Cetak / Unduh), lalu
+  // pelaksana yang belum bertanda ditandai "sudah dicetak" dalam satu simpan
+  const [menyiapkanSemua, setMenyiapkanSemua] = useState(false);
+  async function cetakSemua() {
+    setMenyiapkanSemua(true);
+    const ok = await dok.cetakSemua(kepada.map(docSpd), 'SPD — Semua Pelaksana');
+    setMenyiapkanSemua(false);
+    if (!ok) return;
+    const belum = kepada.filter((p) => !dicetak[p.pegawaiId]).map((p) => `spd.${p.pegawaiId}`);
+    if (!belum.length) return;
+    try {
+      await tandaiDicetakBanyak(pack.id, belum, user.uid);
+    } catch (err) {
+      showToast(pesanGalat(err, 'Penanda "sudah dicetak" gagal disimpan.'), 'error');
+    }
+  }
+
   // Popup pratinjau PDF (sama dengan "Lihat"); unduh/cetak lewat tombol penampil PDF di popup
   async function cetak(p) {
     dok.lihat(docSpd(p));
@@ -65,10 +84,30 @@ export default function StepCetakSPD({ ctx }) {
       </div>
 
       <div className={FORM.card}>
-        <h3 className={FORM.cardTitle}>Cetak / Download SPD per Pelaksana</h3>
-        <p className={`mt-2 mb-[18px] text-xs ${T.ink2}`}>
-          Dokumen ini harus <strong>dicetak</strong> dan dibawa saat perjalanan dinas.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-[18px]">
+          <div>
+            <h3 className={FORM.cardTitle}>Cetak / Download SPD per Pelaksana</h3>
+            <p className={`mt-2 text-xs ${T.ink2}`}>
+              Dokumen ini harus <strong>dicetak</strong> dan dibawa saat perjalanan dinas.
+            </p>
+          </div>
+          {kepada.length > 1 && (
+            <button
+              type="button"
+              title={`Gabungkan ${kepada.length} SPD menjadi satu PDF untuk dicetak/diunduh`}
+              disabled={menyiapkanSemua}
+              onClick={cetakSemua}
+              className={BTN.action}
+            >
+              {menyiapkanSemua ? (
+                <FaCircleNotch size={12} className="animate-spin" />
+              ) : (
+                <FaPrint size={12} />
+              )}
+              {menyiapkanSemua ? 'Menyiapkan…' : `Cetak Semua (${kepada.length})`}
+            </button>
+          )}
+        </div>
         <div className="flex flex-col gap-3">
           {kepada.map((p) => {
             const printed = !!dicetak[p.pegawaiId];

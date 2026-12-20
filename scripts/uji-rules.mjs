@@ -1166,6 +1166,87 @@ await cek(
   false,
   buat(U.keu, 'mak_perubahan/P1', { jenis: 'ubah' }),
 );
+
+// Pasangan KRO → urusan/subseksi (Ringkasan Pagu)
+const kroUnit = {
+  tahunAnggaran: TAHUN,
+  kroUnit: { 'WA/0000/EBA': 'unitA', 'BF/6161/BMA': 'unitB' },
+  ...audit('uKEU'),
+};
+await cek(
+  'Keuangan membuat pasangan KRO-unit',
+  true,
+  buat(U.keu, `mak_kro_unit/${TAHUN}`, kroUnit, AUDIT),
+);
+await cek(
+  'pegawai membuat pasangan KRO-unit',
+  false,
+  buat(
+    U.pg,
+    `mak_kro_unit/${TAHUN + 1}`,
+    { ...kroUnit, tahunAnggaran: TAHUN + 1, ...audit('uPG') },
+    AUDIT,
+  ),
+);
+await cek(
+  'pasangan KRO-unit dengan ID beda dari tahunnya',
+  false,
+  buat(U.keu, `mak_kro_unit/${TAHUN + 1}`, kroUnit, AUDIT),
+);
+await cek(
+  'pasangan KRO-unit tahun yang sudah ditutup (Keuangan)',
+  false,
+  buat(U.keu, `mak_kro_unit/${TAHUN - 2}`, { ...kroUnit, tahunAnggaran: TAHUN - 2 }, AUDIT),
+);
+await cek(
+  'pasangan KRO-unit berupa daftar, bukan peta',
+  false,
+  buat(
+    U.keu,
+    `mak_kro_unit/${TAHUN - 1}`,
+    { ...kroUnit, tahunAnggaran: TAHUN - 1, kroUnit: ['unitA'] },
+    AUDIT,
+  ),
+);
+await cek(
+  'pasangan KRO-unit dengan field lain',
+  false,
+  buat(
+    U.keu,
+    `mak_kro_unit/${TAHUN - 1}`,
+    { ...kroUnit, tahunAnggaran: TAHUN - 1, catatan: 'x' },
+    AUDIT,
+  ),
+);
+await cek(
+  'Keuangan mengubah pasangan KRO-unit',
+  true,
+  ubah(
+    U.keu,
+    `mak_kro_unit/${TAHUN}`,
+    { kroUnit: { 'WA/0000/EBA': 'unitB' }, diubahOleh: 'uKEU' },
+    ['diubahPada'],
+  ),
+);
+await cek(
+  'pegawai mengubah pasangan KRO-unit',
+  false,
+  ubah(U.pg, `mak_kro_unit/${TAHUN}`, { kroUnit: {}, diubahOleh: 'uPG' }, ['diubahPada']),
+);
+await cek(
+  'pasangan KRO-unit dipindah ke tahun lain',
+  false,
+  ubah(U.keu, `mak_kro_unit/${TAHUN}`, { tahunAnggaran: TAHUN + 1, diubahOleh: 'uKEU' }, [
+    'diubahPada',
+  ]),
+);
+await cek('pegawai membaca pasangan KRO-unit', true, ambil(U.pg, `mak_kro_unit/${TAHUN}`));
+await cek(
+  'pengguna tanpa klaim membaca pasangan KRO-unit',
+  false,
+  ambil(U.tanpaKlaim, `mak_kro_unit/${TAHUN}`),
+);
+await cek('Keuangan menghapus pasangan KRO-unit', false, hapusDok(U.keu, `mak_kro_unit/${TAHUN}`));
 await cek(
   'Keuangan membaca simpanan node terhapus',
   false,
@@ -1776,6 +1857,49 @@ await cek(
   ubahBagian('lpj_berkas/BM2', 5, {
     laporan: { terkunci: false, foto: [f1], pendahuluan: 'Isi uji' },
   }),
+);
+
+// Laporan Kegiatan di atas kertas (format 2): teks bertanda, judul, kertas, penanda tangan
+const lapKertas = (isi) => ({
+  laporan: {
+    terkunci: false,
+    foto: [f1],
+    format: 2,
+    pendahuluan: 'Isi **uji**',
+    judul: 'Laporan Uji',
+    tempatTerbit: 'Singaraja',
+    ukuranKertas: 'F4',
+    ttd: 'keduanya',
+    dasar: 'a. Dasar uji',
+    waktuTempat: 'Kegiatan dilaksanakan di Kota Contoh.',
+    ...isi,
+  },
+});
+await cek('menyimpan laporan format kertas', true, ubahBagian('lpj_berkas/BM2', 6, lapKertas({})));
+await cek(
+  'ukuran kertas laporan selain A4/F4',
+  false,
+  ubahBagian('lpj_berkas/BM2', 7, lapKertas({ ukuranKertas: 'Letter' })),
+);
+await cek(
+  'penanda tangan laporan tidak dikenal',
+  false,
+  ubahBagian('lpj_berkas/BM2', 7, lapKertas({ ttd: 'kepala' })),
+);
+await cek(
+  'judul laporan lebih dari 300 karakter',
+  false,
+  ubahBagian('lpj_berkas/BM2', 7, lapKertas({ judul: 'x'.repeat(301) })),
+);
+await cek(
+  'dasar laporan lebih dari 5.000 karakter',
+  false,
+  ubahBagian('lpj_berkas/BM2', 7, lapKertas({ dasar: 'x'.repeat(5001) })),
+);
+await cek(
+  'format laporan tidak dikenal',
+  false,
+  ubahBagian('lpj_berkas/BM2', 7, lapKertas({ format: 3 })),
 );
 
 const lampiranUji = (foto, nota) => ({ lampiran: { terkunci: false, foto, nota } });
