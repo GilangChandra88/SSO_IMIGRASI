@@ -51,7 +51,9 @@ export function tipeBerikut(hierarchy, type) {
   return i >= 0 && i < hierarchy.length - 1 ? hierarchy[i + 1] : null;
 }
 
-export const formatRupiah = (n) => new Intl.NumberFormat('id-ID').format(Number(n) || 0);
+// Satu pemformat untuk semua panggilan: membuat Intl.NumberFormat baru tiap kali mahal (tabel MAK)
+const ANGKA = new Intl.NumberFormat('id-ID');
+export const formatRupiah = (n) => ANGKA.format(Number(n) || 0);
 
 /** Indentasi baris per kedalaman (8px + 20px × kedalaman, seperti purwarupa). */
 export const INDENT = [
