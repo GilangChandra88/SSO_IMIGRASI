@@ -45,6 +45,7 @@ import {
   tambahNode,
   ubahNode,
 } from '../services/makDb';
+import { eksporMak } from '../utils/eksporMak';
 import {
   HIERARKI_MAK,
   TINGKAT_DARI_LABEL,
@@ -229,6 +230,14 @@ export default function MakSetup() {
       showToast(`${isi.length} data disalin ke ${nama} (${ke}).`);
     }, 'Gagal menyalin versi.');
 
+  const ekspor = () => {
+    try {
+      showToast(`${eksporMak({ versi, tahun, indeks, agregat })} diunduh.`);
+    } catch (err) {
+      showToast(pesanGalat(err, 'Gagal membuat Excel.'), 'error');
+    }
+  };
+
   const simpanDataDipa = async (data) => {
     try {
       await simpanDipa(tahun, data, uid, !!dipa);
@@ -272,9 +281,10 @@ export default function MakSetup() {
       </button>
       <button
         type="button"
-        className={`${MAK_BTN} opacity-55 cursor-not-allowed ${T.surface2} ${T.inkMuted} ${T.border}`}
-        disabled
-        title="Segera hadir"
+        className={`${MAK_BTN} cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${T.borderStrong} ${T.ink} ${T.hoverSurface2}`}
+        disabled={!indeks.anakDari(versi?.id).length}
+        title="Unduh Excel Rekap MAK versi ini: Program sampai Item, dengan pagu, realisasi, dan sisa"
+        onClick={ekspor}
       >
         <FaDownload size={11} />
         Export
