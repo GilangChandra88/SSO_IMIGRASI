@@ -1,5 +1,11 @@
 // Penulis berkas .xlsx sederhana tanpa pustaka luar: ZIP tanpa kompresi + XML lembar kerja.
 // lembar: [{ nama, lebar: [angka], baris: [[sel...]] }]; sel: teks | angka | { tgl: 'YYYY-MM-DD' }. Baris pertama = judul kolom.
+//
+// Lembar bergaya (opsional, mis. ekspor MAK): `gaya` = { nama: { tebal, miring, ukuran, warna, latar,
+// garis, format, rata, indent, bungkus } } dan sel ditulis { v, gaya: 'nama' }. Pelengkapnya: `beku`
+// (jumlah baris atas yang dibekukan), `gabung` (['A1:D1']), `tingkat` (tingkat lipatan per baris, 0–7;
+// baris induk di atas anaknya), `tinggi` (tinggi per baris, pt), `teksAngka` (rentang kode berupa
+// teks angka, tanpa tanda peringatan Excel), dan `cetak` ({ mendatar, ulangBaris }).
 
 const TABEL_CRC = (() => {
   const t = new Uint32Array(256);
@@ -97,28 +103,124 @@ function serialTanggal(iso) {
   return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000;
 }
 
-function xmlLembar({ lebar = [], baris }) {
+const STYLES_DASAR = {
+  numFmts: ['<numFmt numFmtId="164" formatCode="dd/mm/yyyy"/>'],
+  fonts: [
+    '<font><sz val="11"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
+  ],
+  fills: [
+    '<fill><patternFill patternType="none"/></fill>',
+    '<fill><patternFill patternType="gray125"/></fill>',
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF0F2040"/><bgColor indexed="64"/></patternFill></fill>',
+  ],
+  borders: ['<border><left/><right/><top/><bottom/><diagonal/></border>'],
+  xfs: [
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+    '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf>',
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="right"/></xf>',
+  ],
+};
+
+/** Indeks isi di daftar; ditambahkan bila belum ada. */
+function indeksDi(daftar, isi) {
+  const i = daftar.indexOf(isi);
+  return i >= 0 ? i : daftar.push(isi) - 1;
+}
+
+/** Daftarkan satu gaya ke tabel gaya buku kerja → nomor gaya sel. Warna berupa 'RRGGBB'. */
+function daftarkanGaya(st, g) {
+  const font = indeksDi(
+    st.fonts,
+    `<font>${g.tebal ? '<b/>' : ''}${g.miring ? '<i/>' : ''}<sz val="${g.ukuran || 11}"/>${
+      g.warna ? `<color rgb="FF${g.warna}"/>` : ''
+    }<name val="Calibri"/></font>`,
+  );
+  const latar = g.latar
+    ? indeksDi(
+        st.fills,
+        `<fill><patternFill patternType="solid"><fgColor rgb="FF${g.latar}"/><bgColor indexed="64"/></patternFill></fill>`,
+      )
+    : 0;
+  const sisi = (nama) => `<${nama} style="thin"><color rgb="FF${g.garis}"/></${nama}>`;
+  const garis = g.garis
+    ? indeksDi(
+        st.borders,
+        `<border>${['left', 'right', 'top', 'bottom'].map(sisi).join('')}<diagonal/></border>`,
+      )
+    : 0;
+  let format = 0;
+  if (g.format) {
+    const kode = `formatCode="${escXml(g.format)}"/>`;
+    let i = st.numFmts.findIndex((n) => n.endsWith(kode));
+    if (i < 0) i = st.numFmts.push(`<numFmt numFmtId="${164 + st.numFmts.length}" ${kode}`) - 1;
+    format = 164 + i;
+  }
+  const rata = `<alignment vertical="${g.bungkus ? 'top' : 'center'}"${g.rata ? ` horizontal="${g.rata}"` : ''}${
+    g.indent ? ` indent="${g.indent}"` : ''
+  }${g.bungkus ? ' wrapText="1"' : ''}/>`;
+  return indeksDi(
+    st.xfs,
+    `<xf numFmtId="${format}" fontId="${font}" fillId="${latar}" borderId="${garis}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${rata}</xf>`,
+  );
+}
+
+function xmlStyles({ numFmts, fonts, fills, borders, xfs }) {
+  const isi = (nama, daftar) => `<${nama} count="${daftar.length}">${daftar.join('')}</${nama}>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${isi('numFmts', numFmts)}${isi('fonts', fonts)}${isi('fills', fills)}${isi('borders', borders)}<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>${isi('cellXfs', xfs)}</styleSheet>`;
+}
+
+/** Satu sel → XML. `s` = nomor gaya; bawaan menurut jenis isinya. */
+function xmlSel(ref, v, r, noGaya) {
+  if (v !== null && typeof v === 'object' && v.gaya) {
+    const s = noGaya[v.gaya];
+    if (v.v === null || v.v === undefined || v.v === '') return `<c r="${ref}" s="${s}"/>`;
+    if (typeof v.v === 'number') return `<c r="${ref}" s="${s}"><v>${v.v}</v></c>`;
+    return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${escXml(v.v)}</t></is></c>`;
+  }
+  if (v === null || v === undefined || v === '') return '';
+  if (r === 0) return `<c r="${ref}" s="1" t="inlineStr"><is><t>${escXml(v)}</t></is></c>`;
+  if (typeof v === 'number') return `<c r="${ref}" s="3"><v>${v}</v></c>`;
+  if (typeof v === 'object' && v.tgl)
+    return `<c r="${ref}" s="2"><v>${serialTanggal(v.tgl)}</v></c>`;
+  return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`;
+}
+
+function xmlLembar(
+  { lebar = [], baris, beku = 1, gabung = [], tingkat = [], tinggi = [], teksAngka = '', cetak },
+  noGaya,
+) {
   const kolom = lebar.length
     ? `<cols>${lebar.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`
     : '';
   const data = baris
-    .map(
-      (b, r) =>
-        `<row r="${r + 1}">${b
-          .map((v, c) => {
-            const ref = `${hurufKolom(c)}${r + 1}`;
-            if (v === null || v === undefined || v === '') return '';
-            if (r === 0)
-              return `<c r="${ref}" s="1" t="inlineStr"><is><t>${escXml(v)}</t></is></c>`;
-            if (typeof v === 'number') return `<c r="${ref}" s="3"><v>${v}</v></c>`;
-            if (typeof v === 'object' && v.tgl)
-              return `<c r="${ref}" s="2"><v>${serialTanggal(v.tgl)}</v></c>`;
-            return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escXml(v)}</t></is></c>`;
-          })
-          .join('')}</row>`,
-    )
+    .map((b, r) => {
+      const atribut = `${tinggi[r] ? ` ht="${tinggi[r]}" customHeight="1"` : ''}${
+        tingkat[r] ? ` outlineLevel="${tingkat[r]}"` : ''
+      }`;
+      return `<row r="${r + 1}"${atribut}>${b
+        .map((v, c) => xmlSel(`${hurufKolom(c)}${r + 1}`, v, r, noGaya))
+        .join('')}</row>`;
+    })
     .join('');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${kolom}<sheetData>${data}</sheetData></worksheet>`;
+  const dalam = tingkat.reduce((m, t) => Math.max(m, t || 0), 0);
+  const sifat =
+    dalam || cetak
+      ? `<sheetPr>${dalam ? '<outlinePr summaryBelow="0"/>' : ''}${cetak ? '<pageSetUpPr fitToPage="1"/>' : ''}</sheetPr>`
+      : '';
+  const bentuk = dalam ? `<sheetFormatPr defaultRowHeight="15" outlineLevelRow="${dalam}"/>` : '';
+  const gabungan = gabung.length
+    ? `<mergeCells count="${gabung.length}">${gabung.map((x) => `<mergeCell ref="${x}"/>`).join('')}</mergeCells>`
+    : '';
+  // Kertas A4, selebar satu halaman; tingginya mengikuti isi
+  const halaman = cetak
+    ? `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${cetak.mendatar ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;R&amp;9Halaman &amp;P dari &amp;N</oddFooter></headerFooter>`
+    : '';
+  const abaikan = teksAngka
+    ? `<ignoredErrors><ignoredError sqref="${teksAngka}" numberStoredAsText="1"/></ignoredErrors>`
+    : '';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${sifat}<sheetViews><sheetView workbookViewId="0"><pane ySplit="${beku}" topLeftCell="A${beku + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${bentuk}${kolom}<sheetData>${data}</sheetData>${gabungan}${halaman}${abaikan}</worksheet>`;
 }
 
 export function buatXlsx(lembar) {
@@ -129,6 +231,20 @@ export function buatXlsx(lembar) {
     while (namaUnik.includes(n)) n = `${n.slice(0, 28)} ${k++}`;
     namaUnik.push(n);
   });
+  const styles = Object.fromEntries(Object.entries(STYLES_DASAR).map(([k, v]) => [k, [...v]]));
+  const noGaya = lembar.map((l) =>
+    Object.fromEntries(
+      Object.entries(l.gaya || {}).map(([nama, g]) => [nama, daftarkanGaya(styles, g)]),
+    ),
+  );
+  // Baris judul yang diulang di setiap halaman cetak
+  const ulang = lembar
+    .map((l, i) =>
+      l.cetak?.ulangBaris
+        ? `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${escXml(namaUnik[i].replace(/'/g, "''"))}'!$${l.cetak.ulangBaris[0]}:$${l.cetak.ulangBaris[1]}</definedName>`
+        : '',
+    )
+    .join('');
   const berkas = [
     {
       nama: '[Content_Types].xml',
@@ -140,7 +256,7 @@ export function buatXlsx(lembar) {
     },
     {
       nama: 'xl/workbook.xml',
-      isi: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${namaUnik.map((n, i) => `<sheet name="${escXml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`,
+      isi: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${namaUnik.map((n, i) => `<sheet name="${escXml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${ulang ? `<definedNames>${ulang}</definedNames>` : ''}</workbook>`,
     },
     {
       nama: 'xl/_rels/workbook.xml.rels',
@@ -148,9 +264,12 @@ export function buatXlsx(lembar) {
     },
     {
       nama: 'xl/styles.xml',
-      isi: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F2040"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="right"/></xf></cellXfs></styleSheet>',
+      isi: xmlStyles(styles),
     },
-    ...lembar.map((l, i) => ({ nama: `xl/worksheets/sheet${i + 1}.xml`, isi: xmlLembar(l) })),
+    ...lembar.map((l, i) => ({
+      nama: `xl/worksheets/sheet${i + 1}.xml`,
+      isi: xmlLembar(l, noGaya[i]),
+    })),
   ];
   return buatZip(berkas);
 }
