@@ -12,9 +12,19 @@ export const FORMAT_LAPORAN = 2;
 /** Pilihan penanda tangan Laporan Kegiatan: [kode, label, keterangan]. */
 export const TTD_LAPORAN = [
   ['pelaksana', 'Semua pelaksana', 'Setiap pelaksana yang tercantum di SPBy menandatangani'],
-  ['utama', 'Penanggung jawab', 'Hanya pelaksana utama yang dipilih di Surat Perintah'],
-  ['keduanya', 'Keduanya', 'Semua pelaksana, lalu blok terpisah untuk penanggung jawab'],
+  ['utama', 'Penanggung jawab', 'Hanya penanggung jawab yang Anda pilih'],
+  ['keduanya', 'Keduanya', 'Semua pelaksana dan penanggung jawab yang Anda pilih'],
 ];
+
+/**
+ * Penanggung jawab (Orang) yang menandatangani Laporan Kegiatan, dipilih pengguna untuk laporan
+ * itu sendiri; null = belum dipilih. Laporan yang selesai sebelum pilihan ini ada tidak punya
+ * field `penanggungJawab`, jadi tetap dicetak dengan pelaksana utama seperti semula.
+ */
+export const penanggungJawabLaporan = (lap, utama) =>
+  lap?.penanggungJawab ||
+  (lap?.terkunci && lap.penanggungJawab === undefined ? utama : null) ||
+  null;
 
 // Ukuran kertas PDF Laporan Kegiatan (pt): A4, F4/Folio 21,5 × 33 cm
 export const UKURAN_KERTAS = {

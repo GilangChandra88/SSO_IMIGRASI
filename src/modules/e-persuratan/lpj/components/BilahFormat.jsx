@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
+  FaAlignCenter,
+  FaAlignJustify,
+  FaAlignLeft,
+  FaAlignRight,
   FaBold,
   FaIndent,
   FaItalic,
   FaListOl,
   FaListUl,
   FaOutdent,
+  FaParagraph,
   FaRedo,
   FaRemoveFormat,
   FaUnderline,
@@ -35,9 +40,20 @@ const KOSONG = {
   u: false,
   daftar: null,
   jenis: null,
+  rata: null,
+  menjorok: false,
+  bisaInden: false,
   urung: false,
   ulang: false,
 };
+
+// Perataan paragraf: [kode, judul, ikon] ('penuh' = bawaan)
+const PERATAAN = [
+  ['kiri', 'Rata kiri (Ctrl+Shift+L)', FaAlignLeft],
+  ['tengah', 'Rata tengah (Ctrl+Shift+E)', FaAlignCenter],
+  ['kanan', 'Rata kanan (Ctrl+Shift+R)', FaAlignRight],
+  ['penuh', 'Rata kiri-kanan (Ctrl+Shift+J)', FaAlignJustify],
+];
 
 /** Baris (blok) tempat kursor berada di editor. */
 const barisDi = (pos) => {
@@ -51,6 +67,8 @@ function bacaStatus() {
   if (!pos) return KOSONG;
   const baris = barisDi(pos);
   const jenis = baris?.dataset.jenis || null;
+  const rata = baris ? baris.dataset.rata || 'penuh' : null;
+  const bisaInden = jenis === 'p' && rata !== 'tengah' && rata !== 'kanan';
   const api = API_EDITOR.get(pos.editor);
   return {
     aktif: true,
@@ -59,6 +77,9 @@ function bacaStatus() {
     u: document.queryCommandState('underline'),
     daftar: jenis === 'li' ? baris.dataset.penanda : null,
     jenis,
+    rata,
+    bisaInden,
+    menjorok: bisaInden && baris.dataset.inden !== '0',
     urung: !!api?.bisaUrung(),
     ulang: !!api?.bisaUlang(),
   };
@@ -72,8 +93,9 @@ const apiKini = () => {
 
 /**
  * Bilah format untuk semua EditorKertas di halaman (menempel di atas saat digulir). Tombol
- * memakai onMouseDown + preventDefault supaya kursor tetap di isian yang sedang diketik. Daftar,
- * tingkat, dan Urungkan/Ulangi dijalankan editor sendiri (editorBlok.js); tebal/miring/garis
+ * memakai onMouseDown + preventDefault supaya kursor tetap di isian yang sedang diketik. Seperti
+ * Word, perataan & inden hanya mengenai paragraf tempat kursor atau yang dipilih. Daftar, tingkat,
+ * perataan, inden, dan Urungkan/Ulangi dijalankan editor sendiri (editorBlok.js); tebal/miring/garis
  * bawah memakai perintah browser.
  */
 export default function BilahFormat() {
@@ -118,7 +140,9 @@ export default function BilahFormat() {
   );
 
   const grup = (isi) => (
-    <div className={`inline-flex rounded-lg border overflow-hidden ${T.border}`}>{isi}</div>
+    <div className={`inline-flex shrink-0 rounded-lg border overflow-hidden ${T.border}`}>
+      {isi}
+    </div>
   );
   const perintah = (cmd) => () => document.execCommand(cmd);
   const lewatApi = (fn) => () => {
@@ -126,11 +150,11 @@ export default function BilahFormat() {
     if (api) fn(api);
   };
   const daftar = (jenis) => lewatApi((api) => api.daftar(jenis));
-  // Butir & paragraf lanjutan bisa digeser tingkatnya
+  // Butir & paragraf lanjutan digeser tingkatnya; paragraf biasa diatur inden baris pertamanya
   const diDaftar = st.jenis === 'li' || st.jenis === 'lanjut';
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex items-center gap-1.5 min-w-0 max-w-full overflow-x-auto">
       {grup([
         tombol('Tebal (Ctrl+B)', FaBold, perintah('bold'), st.b),
         tombol('Miring (Ctrl+I)', FaItalic, perintah('italic'), st.i),
@@ -141,20 +165,37 @@ export default function BilahFormat() {
         tombol('Daftar bernomor 1, 2, 3', FaListOl, daftar('angka'), st.daftar === 'angka'),
         tombol('Daftar huruf a, b, c', 'a.', daftar('huruf'), st.daftar === 'huruf'),
       ])}
+      {grup(
+        PERATAAN.map(([kode, judul, Ikon]) =>
+          tombol(
+            judul,
+            Ikon,
+            lewatApi((api) => api.rata(kode)),
+            st.rata === kode,
+          ),
+        ),
+      )}
       {grup([
         tombol(
-          'Turunkan tingkat butir (Shift+Tab)',
+          'Baris pertama paragraf ini menjorok',
+          FaParagraph,
+          lewatApi((api) => api.inden()),
+          st.menjorok,
+          !st.bisaInden,
+        ),
+        tombol(
+          diDaftar ? 'Kurangi tingkat butir (Shift+Tab)' : 'Kurangi inden',
           FaOutdent,
           lewatApi((api) => api.tingkat(-1)),
           false,
-          !diDaftar,
+          !diDaftar && !st.menjorok,
         ),
         tombol(
-          'Naikkan tingkat butir (Tab)',
+          diDaftar ? 'Tambah tingkat butir (Tab)' : 'Tambah inden',
           FaIndent,
           lewatApi((api) => api.tingkat(1)),
           false,
-          !diDaftar,
+          !diDaftar && (!st.bisaInden || st.menjorok),
         ),
       ])}
       {grup([
@@ -174,11 +215,6 @@ export default function BilahFormat() {
         ),
         tombol('Hapus format', FaRemoveFormat, perintah('removeFormat')),
       ])}
-      {!st.aktif && (
-        <span className={`text-[11.5px] ${T.inkMuted}`}>
-          Klik salah satu bagian kertas untuk mulai menulis
-        </span>
-      )}
     </div>
   );
 }

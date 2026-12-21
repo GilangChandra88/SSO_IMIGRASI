@@ -60,6 +60,8 @@ export const laporanKosong = () => ({
   tempatTerbit: 'Singaraja',
   ukuranKertas: 'A4',
   ttd: 'pelaksana', // pelaksana | utama | keduanya (TTD_LAPORAN)
+  // penanggungJawab (Orang) sengaja tidak ada sampai ttd utama/keduanya dipilih; lihat
+  // penanggungJawabLaporan
   dasar: '', // A.4 Dasar
   waktuTempat: '', // B.2 Waktu dan Tempat Kegiatan
   pendahuluan: '', // A.1 Umum

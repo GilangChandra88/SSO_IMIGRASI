@@ -575,6 +575,7 @@ service cloud.firestore {
     // "Dikeluarkan di" ≤60, ukuran kertas A4/F4, penanda tangan pelaksana/utama/keduanya.
     function laporanSah(d) {
       let l = d.get('laporan', {});
+      let pj = l.get('penanggungJawab', null);
       return l.get('foto', []).size() <= 10
         && teksLaporan(d, 'pendahuluan') && teksLaporan(d, 'maksud') && teksLaporan(d, 'ruangLingkup')
         && teksLaporan(d, 'pelaksanaan') && teksLaporan(d, 'hasil') && teksLaporan(d, 'kesimpulan')
@@ -582,6 +583,7 @@ service cloud.firestore {
         && teks(l.get('judul', ''), 300) && teks(l.get('tempatTerbit', ''), 60)
         && l.get('ukuranKertas', 'A4') in ['A4', 'F4']
         && l.get('ttd', 'pelaksana') in ['pelaksana', 'utama', 'keduanya']
+        && (pj == null || (pj is map && pj.size() <= 7 && teksIsi(pj.get('nama', ''), 150)))
         && l.get('format', 2) == 2;
     }
     function isiBerubahSah(d, k) {

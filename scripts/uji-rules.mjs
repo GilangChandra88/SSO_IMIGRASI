@@ -1980,6 +1980,7 @@ const lapKertas = (isi) => ({
     tempatTerbit: 'Singaraja',
     ukuranKertas: 'F4',
     ttd: 'keduanya',
+    penanggungJawab: { pegawaiId: 'uji', nama: 'Budi Contoh', nip: '000000000000000000' },
     dasar: 'a. Dasar uji',
     waktuTempat: 'Kegiatan dilaksanakan di Kota Contoh.',
     ...isi,
@@ -1990,6 +1991,16 @@ await cek(
   'ukuran kertas laporan selain A4/F4',
   false,
   ubahBagian('lpj_berkas/BM2', 7, lapKertas({ ukuranKertas: 'Letter' })),
+);
+await cek(
+  'penanggung jawab laporan bukan data orang',
+  false,
+  ubahBagian('lpj_berkas/BM2', 7, lapKertas({ penanggungJawab: 'Budi Contoh' })),
+);
+await cek(
+  'penanggung jawab laporan tanpa nama',
+  false,
+  ubahBagian('lpj_berkas/BM2', 7, lapKertas({ penanggungJawab: { pegawaiId: 'uji', nama: '' } })),
 );
 await cek(
   'penanda tangan laporan tidak dikenal',
