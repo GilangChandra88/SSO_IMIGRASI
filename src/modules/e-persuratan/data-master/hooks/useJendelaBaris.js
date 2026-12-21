@@ -43,10 +43,16 @@ export function useJendelaBaris({ ids, wadahRef, kepalaRef, taksiran = 39, lebih
 
   const kepala = () => kepalaRef?.current?.offsetHeight || 0;
 
-  // Posisi gulir & tinggi wadah → baris yang perlu dirender
+  // Posisi gulir & tinggi wadah → baris yang perlu dirender. Wadah bisa baru muncul setelah data
+  // dimuat (atau dipasang ulang saat tahun/versi berganti), jadi diperiksa setiap render dan
+  // pemantaunya dipasang ulang bila elemennya berganti.
+  const pasang = useRef({ el: null, lepas: null });
   useEffect(() => {
     const el = wadahRef.current;
-    if (!el) return undefined;
+    if (el === pasang.current.el) return;
+    pasang.current.lepas?.();
+    pasang.current = { el, lepas: null };
+    if (!el) return;
     let f = 0;
     const baca = () => {
       f = 0;
@@ -61,12 +67,13 @@ export function useJendelaBaris({ ids, wadahRef, kepalaRef, taksiran = 39, lebih
     el.addEventListener('scroll', jadwal, { passive: true });
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(jadwal);
     ro?.observe(el);
-    return () => {
+    pasang.current.lepas = () => {
       cancelAnimationFrame(f);
       el.removeEventListener('scroll', jadwal);
       ro?.disconnect();
     };
-  }, [wadahRef]); // eslint-disable-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => () => pasang.current.lepas?.(), []);
 
   const n = ids.length;
   const mulai = n ? Math.max(0, cariBaris(atas, pandang.y) - lebih) : 0;
