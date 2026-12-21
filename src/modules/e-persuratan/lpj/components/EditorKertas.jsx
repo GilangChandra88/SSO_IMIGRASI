@@ -1,57 +1,267 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { teksKosong, tulisTeks, uraiTeks } from '@/utils/teksBerformat';
-import { blokKeDom, domKeBlok } from '../utils/domTeks';
+import {
+  API_EDITOR,
+  bacaBlok,
+  bacaDenganKursor,
+  blokBersih,
+  blokKeDom,
+  elemenBlok,
+  kanonik,
+  kursorKini,
+  nomori,
+  pasangKursor,
+} from '../utils/domTeks';
+import {
+  aturDaftar,
+  enter,
+  geserTingkat,
+  hapusMaju,
+  hapusMundur,
+  tempel,
+} from '../utils/editorBlok';
 
-// Isi editor meniru PDF Laporan Kegiatan (skala layar 4/3): paragraf rata kanan-kiri dengan
-// inden baris pertama, daftar dengan penanda di kiri.
-const KELAS_ISI = [
-  'relative min-h-[1.4em] outline-none text-justify whitespace-pre-wrap break-words',
-  '[&>div]:indent-12',
-  '[&_ul]:list-disc [&_ul]:pl-6 [&_ul_ul]:list-[circle]',
-  '[&_ol]:list-decimal [&_ol]:pl-6 [&_ol[type=a]]:list-[lower-alpha]',
-  '[&_li]:pl-1',
-].join(' ');
+// Isi editor meniru PDF Laporan Kegiatan (skala layar 4/3). Susunan tiap baris (inden paragraf,
+// kolom nomor butir, tingkat) diatur kelas pada baris itu sendiri (domTeks.js kelasBlok).
+const KELAS_ISI =
+  'relative min-h-[1.4em] outline-none text-justify whitespace-pre-wrap break-words [&>div+div]:mt-[3px]';
+
+const MAKS_RIWAYAT = 100;
+const JEDA_KETIK = 1200; // ketikan beruntun dalam jeda ini = satu langkah Urungkan
 
 /**
  * Satu isian teks berformat di atas kertas Laporan Kegiatan. `value` = teks bertanda
- * (`@/utils/teksBerformat`); format diatur lewat BilahFormat (perintah browser pada isian yang
- * sedang difokus). Bingkai putus-putus = isian kosong, biru = sedang diketik, merah = galat.
+ * (`@/utils/teksBerformat`). Struktur (Enter, Backspace di tepi baris, daftar, tingkat, tempel,
+ * Urungkan/Ulangi) diatur editor ini sendiri lewat editorBlok.js, bukan perintah daftar browser,
+ * supaya hasilnya selalu rapi dan sama dengan PDF; tebal/miring/garis bawah memakai perintah
+ * browser. Bingkai putus-putus = isian kosong, biru = sedang diketik, merah = galat.
  */
 export default function EditorKertas({ id, label, value, onChange, placeholder, galat, maks }) {
   const ref = useRef(null);
   const terakhir = useRef(null); // nilai terakhir yang dikirim editor ini
+  const ubahRef = useRef(onChange);
+  useLayoutEffect(() => {
+    ubahRef.current = onChange;
+  });
+  const riwayat = useRef({ daftar: [], pos: -1 });
   const [fokus, setFokus] = useState(false);
 
   // Bangun ulang isi hanya bila nilai datang dari luar (mis. tombol "Sunting teks otomatis")
   useLayoutEffect(() => {
-    if (!ref.current || value === terakhir.current) return;
-    blokKeDom(ref.current, uraiTeks(value));
+    const akar = ref.current;
+    if (!akar || value === terakhir.current) return;
+    blokKeDom(akar, uraiTeks(value));
     terakhir.current = value;
+    riwayat.current = {
+      daftar: [{ blok: bacaBlok(akar), kursor: null, jenis: 'awal', waktu: 0 }],
+      pos: 0,
+    };
   }, [value]);
 
-  const kirim = () => {
-    const teks = tulisTeks(domKeBlok(ref.current));
-    terakhir.current = teks;
-    onChange(teks);
-  };
+  useEffect(() => {
+    const akar = ref.current;
+    let menyusun = false; // IME (mis. papan ketik ponsel) sedang menyusun kata
 
-  // Tempel selalu sebagai teks biasa: format dari aplikasi lain tidak ikut masuk
-  const tempel = (e) => {
-    e.preventDefault();
-    const teks = e.clipboardData?.getData('text/plain') || '';
-    document.execCommand('insertText', false, teks);
-  };
+    const kirim = () => {
+      const teks = tulisTeks(blokBersih(bacaBlok(akar)));
+      if (teks === terakhir.current) return;
+      terakhir.current = teks;
+      ubahRef.current(teks);
+    };
 
-  // Tab di dalam daftar = naik/turun tingkat butir
-  const tombol = (e) => {
-    if (e.key !== 'Tab') return;
-    const sel = window.getSelection();
-    const node = sel?.anchorNode;
-    const el = node?.nodeType === 1 ? node : node?.parentElement;
-    if (!el?.closest('li')) return;
-    e.preventDefault();
-    document.execCommand(e.shiftKey ? 'outdent' : 'indent');
-  };
+    const catat = (jenis) => {
+      const r = riwayat.current;
+      const kini = { blok: bacaBlok(akar), kursor: kursorKini(akar), jenis, waktu: Date.now() };
+      r.daftar.length = r.pos + 1;
+      const atas = r.daftar[r.pos];
+      if (
+        atas &&
+        jenis === 'ketik' &&
+        atas.jenis === 'ketik' &&
+        kini.waktu - atas.waktu < JEDA_KETIK
+      ) {
+        r.daftar[r.pos] = kini;
+      } else {
+        r.daftar.push(kini);
+        if (r.daftar.length > MAKS_RIWAYAT) r.daftar.shift();
+        r.pos = r.daftar.length - 1;
+      }
+    };
+
+    /** Terapkan operasi struktur pada model, lalu bangun ulang isi & pasang kursor. */
+    const ubahModel = (op, jenis = 'struktur') => {
+      const { blok, awal, akhir } = bacaDenganKursor(akar);
+      const hasil = awal ? op(blok, awal, akhir) : null;
+      blokKeDom(akar, hasil?.blok || blok);
+      if (awal) pasangKursor(akar, hasil?.awal || awal, hasil?.awal || akhir);
+      kirim();
+      catat(jenis);
+      return !!hasil;
+    };
+
+    const terapkan = (snap) => {
+      blokKeDom(akar, snap.blok);
+      if (snap.kursor) pasangKursor(akar, snap.kursor.awal, snap.kursor.akhir);
+      kirim();
+    };
+    const urung = () => {
+      const r = riwayat.current;
+      if (r.pos <= 0) return;
+      r.pos--;
+      terapkan(r.daftar[r.pos]);
+    };
+    const ulang = () => {
+      const r = riwayat.current;
+      if (r.pos >= r.daftar.length - 1) return;
+      r.pos++;
+      terapkan(r.daftar[r.pos]);
+    };
+
+    /** Kursor tanpa pilihan di awal/akhir baris? → indeks baris, selain itu null. */
+    const diTepi = (ujung) => {
+      const sel = window.getSelection();
+      if (!sel?.isCollapsed || !kanonik(akar)) return null;
+      const pos = kursorKini(akar);
+      if (!pos) return null;
+      const el = akar.children[pos.awal.blok];
+      const pjg = el.textContent.length;
+      if (ujung === 'awal' ? pos.awal.offset === 0 : pos.awal.offset >= pjg) return pos.awal.blok;
+      return null;
+    };
+
+    const hapusPilihan = () => {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) document.execCommand('delete');
+    };
+
+    const sebelumMasukan = (e) => {
+      if (e.isComposing || menyusun) return;
+      switch (e.inputType) {
+        case 'insertParagraph':
+        case 'insertLineBreak': {
+          e.preventDefault();
+          hapusPilihan();
+          const baris = e.inputType === 'insertLineBreak';
+          ubahModel((blok, awal) => enter(blok, awal, { baris }));
+          break;
+        }
+        case 'historyUndo':
+          e.preventDefault();
+          urung();
+          break;
+        case 'historyRedo':
+          e.preventDefault();
+          ulang();
+          break;
+        case 'deleteContentBackward': {
+          const k = diTepi('awal');
+          if (k === null) return;
+          e.preventDefault();
+          ubahModel((blok) => hapusMundur(blok, k));
+          break;
+        }
+        case 'deleteContentForward': {
+          const k = diTepi('akhir');
+          if (k === null) return;
+          e.preventDefault();
+          ubahModel((blok) => hapusMaju(blok, k));
+          break;
+        }
+        default:
+      }
+    };
+
+    // Setelah browser mengubah isi: rapikan bentuk yang tidak baku, perbarui nomor, simpan
+    const masukan = (e) => {
+      if (e.isComposing || menyusun) return;
+      if (!kanonik(akar)) ubahModel(() => null, 'ketik');
+      else {
+        nomori(akar);
+        kirim();
+        catat(String(e.inputType || '').startsWith('format') ? 'format' : 'ketik');
+      }
+    };
+
+    const tombol = (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
+        e.preventDefault();
+        if (e.shiftKey) ulang();
+        else urung();
+        return;
+      }
+      if (mod && !e.altKey && (e.key === 'y' || e.key === 'Y')) {
+        e.preventDefault();
+        ulang();
+        return;
+      }
+      if (e.key !== 'Tab' || mod || e.altKey) return;
+      // Tab hanya dipakai di dalam daftar; di paragraf biasa tetap berpindah isian
+      const sel = window.getSelection();
+      const el = sel?.anchorNode && elemenBlok(akar, sel.anchorNode);
+      if (!el || el.dataset.jenis === 'p') return;
+      e.preventDefault();
+      ubahModel((blok, awal, akhir) =>
+        geserTingkat(blok, awal.blok, akhir.blok, e.shiftKey ? -1 : 1),
+      );
+    };
+
+    // Tempel selalu sebagai teks biasa: format dari aplikasi lain tidak ikut masuk
+    const tempelTeks = (e) => {
+      e.preventDefault();
+      const teks = e.clipboardData?.getData('text/plain') || '';
+      if (!/[\r\n]/.test(teks.trim())) {
+        document.execCommand('insertText', false, teks.replace(/\s+/g, ' '));
+        return;
+      }
+      hapusPilihan();
+      ubahModel((blok, awal) => tempel(blok, awal, teks));
+    };
+
+    const mulaiSusun = () => {
+      menyusun = true;
+    };
+    const akhirSusun = () => {
+      menyusun = false;
+      masukan({});
+    };
+
+    // Isian kosong: pastikan ada satu baris baku tempat kursor mendarat
+    const saatFokus = () => {
+      if (!akar.firstChild) blokKeDom(akar, []);
+    };
+
+    akar.addEventListener('beforeinput', sebelumMasukan);
+    akar.addEventListener('input', masukan);
+    akar.addEventListener('keydown', tombol);
+    akar.addEventListener('paste', tempelTeks);
+    akar.addEventListener('compositionstart', mulaiSusun);
+    akar.addEventListener('compositionend', akhirSusun);
+    akar.addEventListener('focus', saatFokus);
+
+    // Dipanggil BilahFormat untuk isian yang sedang difokus
+    API_EDITOR.set(akar, {
+      daftar: (jenis) =>
+        ubahModel((blok, awal, akhir) => aturDaftar(blok, awal.blok, akhir.blok, jenis)),
+      tingkat: (arah) =>
+        ubahModel((blok, awal, akhir) => geserTingkat(blok, awal.blok, akhir.blok, arah)),
+      urung,
+      ulang,
+      bisaUrung: () => riwayat.current.pos > 0,
+      bisaUlang: () => riwayat.current.pos < riwayat.current.daftar.length - 1,
+    });
+
+    return () => {
+      akar.removeEventListener('beforeinput', sebelumMasukan);
+      akar.removeEventListener('input', masukan);
+      akar.removeEventListener('keydown', tombol);
+      akar.removeEventListener('paste', tempelTeks);
+      akar.removeEventListener('compositionstart', mulaiSusun);
+      akar.removeEventListener('compositionend', akhirSusun);
+      akar.removeEventListener('focus', saatFokus);
+      API_EDITOR.delete(akar);
+    };
+  }, []);
 
   const kosong = teksKosong(value);
   const panjang = String(value || '').length;
@@ -90,9 +300,6 @@ export default function EditorKertas({ id, label, value, onChange, placeholder, 
           suppressContentEditableWarning
           spellCheck
           data-editor-kertas=""
-          onInput={kirim}
-          onPaste={tempel}
-          onKeyDown={tombol}
           onFocus={() => setFokus(true)}
           onBlur={() => setFokus(false)}
           className={`${KELAS_ISI} scroll-mt-40`}

@@ -12,6 +12,7 @@ import {
   FaUndo,
 } from 'react-icons/fa';
 import { T } from '@/utils/uiTokens';
+import { API_EDITOR } from '../utils/domTeks';
 
 /** Elemen tempat kursor berada, bila di dalam salah satu EditorKertas. */
 function posisiKursor() {
@@ -27,59 +28,53 @@ function posisiKursor() {
   return editor ? { el, editor } : null;
 }
 
-/** Elemen <ol>/<ul> tempat kursor berada. */
-const wadahDaftar = (el) => el.closest('li')?.parentElement || (el.matches('ol, ul') ? el : null);
+const KOSONG = {
+  aktif: false,
+  b: false,
+  i: false,
+  u: false,
+  daftar: null,
+  jenis: null,
+  urung: false,
+  ulang: false,
+};
 
-/** Jenis daftar di posisi kursor: 'butir' | 'angka' | 'huruf' | null. */
-function daftarDi(el) {
-  const daftar = wadahDaftar(el);
-  if (!daftar) return null;
-  if (daftar.tagName === 'UL') return 'butir';
-  return daftar.getAttribute('type') === 'a' ? 'huruf' : 'angka';
-}
-
-const KOSONG = { aktif: false, b: false, i: false, u: false, daftar: null };
+/** Baris (blok) tempat kursor berada di editor. */
+const barisDi = (pos) => {
+  let el = pos.el;
+  while (el && el.parentElement !== pos.editor) el = el.parentElement;
+  return el && el.parentElement === pos.editor ? el : null;
+};
 
 function bacaStatus() {
   const pos = posisiKursor();
   if (!pos) return KOSONG;
+  const baris = barisDi(pos);
+  const jenis = baris?.dataset.jenis || null;
+  const api = API_EDITOR.get(pos.editor);
   return {
     aktif: true,
     b: document.queryCommandState('bold'),
     i: document.queryCommandState('italic'),
     u: document.queryCommandState('underline'),
-    daftar: daftarDi(pos.el),
+    daftar: jenis === 'li' ? baris.dataset.penanda : null,
+    jenis,
+    urung: !!api?.bisaUrung(),
+    ulang: !!api?.bisaUlang(),
   };
 }
 
-/** Kabari editor bahwa isinya berubah di luar perintah browser (atribut jenis daftar). */
-const kabari = (editor) => editor.dispatchEvent(new Event('input', { bubbles: true }));
-
-/** Atur jenis daftar di posisi kursor; klik jenis yang sama = kembali jadi paragraf. */
-function aturDaftar(jenis) {
+/** API editor yang sedang difokus (lihat EditorKertas). */
+const apiKini = () => {
   const pos = posisiKursor();
-  if (!pos) return;
-  const kini = daftarDi(pos.el);
-  if (kini === jenis) {
-    document.execCommand(jenis === 'butir' ? 'insertUnorderedList' : 'insertOrderedList');
-    return;
-  }
-  if (jenis === 'butir') {
-    document.execCommand('insertUnorderedList');
-    return;
-  }
-  if (kini !== 'angka' && kini !== 'huruf') document.execCommand('insertOrderedList');
-  const baru = posisiKursor();
-  const ol = baru && wadahDaftar(baru.el);
-  if (ol?.tagName !== 'OL') return;
-  if (jenis === 'huruf') ol.setAttribute('type', 'a');
-  else ol.removeAttribute('type');
-  kabari(baru.editor);
-}
+  return pos ? API_EDITOR.get(pos.editor) : null;
+};
 
 /**
  * Bilah format untuk semua EditorKertas di halaman (menempel di atas saat digulir). Tombol
- * memakai onMouseDown + preventDefault supaya kursor tetap di isian yang sedang diketik.
+ * memakai onMouseDown + preventDefault supaya kursor tetap di isian yang sedang diketik. Daftar,
+ * tingkat, dan Urungkan/Ulangi dijalankan editor sendiri (editorBlok.js); tebal/miring/garis
+ * bawah memakai perintah browser.
  */
 export default function BilahFormat() {
   const [st, setSt] = useState(KOSONG);
@@ -87,7 +82,11 @@ export default function BilahFormat() {
   useEffect(() => {
     const perbarui = () => setSt(bacaStatus());
     document.addEventListener('selectionchange', perbarui);
-    return () => document.removeEventListener('selectionchange', perbarui);
+    document.addEventListener('input', perbarui); // mis. Urungkan jadi bisa dipakai
+    return () => {
+      document.removeEventListener('selectionchange', perbarui);
+      document.removeEventListener('input', perbarui);
+    };
   }, []);
 
   const jalankan = (aksi) => (e) => {
@@ -122,7 +121,13 @@ export default function BilahFormat() {
     <div className={`inline-flex rounded-lg border overflow-hidden ${T.border}`}>{isi}</div>
   );
   const perintah = (cmd) => () => document.execCommand(cmd);
-  const diDaftar = !!st.daftar;
+  const lewatApi = (fn) => () => {
+    const api = apiKini();
+    if (api) fn(api);
+  };
+  const daftar = (jenis) => lewatApi((api) => api.daftar(jenis));
+  // Butir & paragraf lanjutan bisa digeser tingkatnya
+  const diDaftar = st.jenis === 'li' || st.jenis === 'lanjut';
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -132,28 +137,41 @@ export default function BilahFormat() {
         tombol('Garis bawah (Ctrl+U)', FaUnderline, perintah('underline'), st.u),
       ])}
       {grup([
-        tombol('Daftar butir', FaListUl, () => aturDaftar('butir'), st.daftar === 'butir'),
-        tombol(
-          'Daftar bernomor 1, 2, 3',
-          FaListOl,
-          () => aturDaftar('angka'),
-          st.daftar === 'angka',
-        ),
-        tombol('Daftar huruf a, b, c', 'a.', () => aturDaftar('huruf'), st.daftar === 'huruf'),
+        tombol('Daftar butir', FaListUl, daftar('butir'), st.daftar === 'butir'),
+        tombol('Daftar bernomor 1, 2, 3', FaListOl, daftar('angka'), st.daftar === 'angka'),
+        tombol('Daftar huruf a, b, c', 'a.', daftar('huruf'), st.daftar === 'huruf'),
       ])}
       {grup([
         tombol(
           'Turunkan tingkat butir (Shift+Tab)',
           FaOutdent,
-          perintah('outdent'),
+          lewatApi((api) => api.tingkat(-1)),
           false,
           !diDaftar,
         ),
-        tombol('Naikkan tingkat butir (Tab)', FaIndent, perintah('indent'), false, !diDaftar),
+        tombol(
+          'Naikkan tingkat butir (Tab)',
+          FaIndent,
+          lewatApi((api) => api.tingkat(1)),
+          false,
+          !diDaftar,
+        ),
       ])}
       {grup([
-        tombol('Urungkan (Ctrl+Z)', FaUndo, perintah('undo')),
-        tombol('Ulangi (Ctrl+Y)', FaRedo, perintah('redo')),
+        tombol(
+          'Urungkan (Ctrl+Z)',
+          FaUndo,
+          lewatApi((api) => api.urung()),
+          false,
+          !st.urung,
+        ),
+        tombol(
+          'Ulangi (Ctrl+Y)',
+          FaRedo,
+          lewatApi((api) => api.ulang()),
+          false,
+          !st.ulang,
+        ),
         tombol('Hapus format', FaRemoveFormat, perintah('removeFormat')),
       ])}
       {!st.aktif && (

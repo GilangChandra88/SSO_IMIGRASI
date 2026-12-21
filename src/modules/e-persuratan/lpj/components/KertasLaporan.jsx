@@ -6,6 +6,7 @@ import { nomorButir, teksKosong, uraiTeks } from '@/utils/teksBerformat';
 import { STATUS, T } from '@/utils/uiTokens';
 import { LAP_PENUTUP_BAKU } from '../data/masterLpj';
 import { TTD_LAPORAN, tanggalPanjang } from '../utils/laporanKegiatan';
+import { kelasBlok } from '../utils/domTeks';
 import BilahFormat from './BilahFormat';
 import EditorKertas from './EditorKertas';
 
@@ -44,7 +45,6 @@ const LEBAR = {
   A4: '@min-[860px]:w-[794px] @min-[860px]:min-h-[1123px]',
   F4: '@min-[860px]:w-[813px] @min-[860px]:min-h-[1247px]',
 };
-const INDEN = ['ml-0', 'ml-6', 'ml-12', 'ml-18', 'ml-24'];
 
 /** Potongan teks berformat (hanya tampilan). */
 const Potongan = ({ isi }) =>
@@ -57,23 +57,18 @@ const Potongan = ({ isi }) =>
     </span>
   ));
 
-/** Teks bertanda sebagai tampilan baca-saja, susunannya sama dengan PDF. */
+/** Teks bertanda sebagai tampilan baca-saja, susunannya sama dengan editor & PDF. */
 function TeksLayar({ teks }) {
   const blok = uraiTeks(teks);
   const nomor = nomorButir(blok);
-  return blok.map((b, k) =>
-    b.jenis === 'li' ? (
-      <div key={k} className={`flex ${INDEN[b.tingkat] || 'ml-24'}`}>
-        <span className="w-6 shrink-0">{nomor[k]}</span>
-        <span className="flex-1 text-justify">
+  return (
+    <div className="text-justify [&>div+div]:mt-[3px]">
+      {blok.map((b, k) => (
+        <div key={k} data-nomor={nomor[k] || undefined} className={kelasBlok(b)}>
           <Potongan isi={b.isi} />
-        </span>
-      </div>
-    ) : (
-      <p key={k} className="indent-12 text-justify">
-        <Potongan isi={b.isi} />
-      </p>
-    ),
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -314,15 +309,16 @@ export default function KertasLaporan({
         ref={kertasRef}
         className={`relative mx-auto mt-2 w-full ${LEBAR[ukuran]} bg-white text-[#111] shadow-[0_6px_24px_rgba(15,23,42,.14)] px-4 py-6 @min-[860px]:pl-20 @min-[860px]:pr-[73px] @min-[860px]:pt-[53px] @min-[860px]:pb-[60px] font-[Helvetica,Arial,sans-serif] text-[13px] @min-[860px]:text-[14px] leading-[1.4]`}
       >
-        {/* Perkiraan batas halaman PDF */}
+        {/* Perkiraan batas halaman PDF: garis tipis samar, keterangan kecil di margin kanan
+            (di luar area tulisan), tidak menutupi teks dan tidak ikut tercetak */}
         {BATAS[ukuran].slice(0, halaman - 1).map((kelas, i) => (
           <div
             key={kelas}
             aria-hidden="true"
-            className={`hidden @min-[860px]:block absolute inset-x-0 ${kelas} border-t-2 border-dashed border-[#94a3b8] pointer-events-none`}
+            className={`hidden @min-[860px]:block absolute inset-x-0 ${kelas} border-t border-dashed border-[#94a3b8]/35 pointer-events-none`}
           >
-            <span className="absolute right-2 -top-5 font-sans text-[10.5px] text-[#687588] bg-white px-1">
-              ± batas halaman {i + 1} / {i + 2}
+            <span className="absolute right-2 top-0.5 font-sans text-[9.5px] leading-none text-[#94a3b8]/80 select-none">
+              hal. {i + 2}
             </span>
           </div>
         ))}
