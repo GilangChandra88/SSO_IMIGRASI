@@ -690,6 +690,7 @@ service cloud.firestore {
         && (!tahapSelesai(d, 'transfer') || tahapSelesai(d, 'sakti'))
         && (!tahapSelesai(d, 'arsip') || tahapSelesai(d, 'transfer'))
         && teks(d.get('sakti', {}).get('nomorKwitansi', ''), 60)
+        && teks(d.get('verifikasi', {}).get('bagian', ''), 120)
         && berkasTahapSah(d, 'sakti', id) && berkasTahapSah(d, 'transfer', id) && berkasTahapSah(d, 'arsip', id);
     }
     // Tautan berkas ke DRPP hanya ditulis Function (buatDrpp, ubahDaftarDrpp, pemicu arsip);
@@ -709,6 +710,29 @@ service cloud.firestore {
           || (masuk() && bagianSaya() != '' && bagianSaya() in resource.data.bagianIds))
         && batasDaftar(50);
       allow write: if false;
+    }
+
+    // Supplier (penyedia barang/jasa) yang bisa dipilih sebagai pelaksana LPJ: dibuat semua pegawai,
+    // diubah pembuatnya atau Keuangan/Super Admin, tidak dihapus (aktif: false)
+    function kunciPenyedia() {
+      return ['nama', 'jenisIdentitas', 'nomorIdentitas', 'jabatan', 'pangkat', 'aktif'].concat(kunciAudit());
+    }
+    function penyediaSah(d) {
+      return teksIsi(d.nama, 120) && d.nomorIdentitas is string
+        && ((d.jenisIdentitas == 'nip' && d.nomorIdentitas.matches('^[0-9]{18}$'))
+          || (d.jenisIdentitas == 'nik' && d.nomorIdentitas.matches('^[0-9]{16}$'))
+          || (d.jenisIdentitas == 'npwp' && d.nomorIdentitas.matches('^[0-9]{15,16}$')))
+        && teks(d.jabatan, 120) && teks(d.pangkat, 80) && d.aktif is bool;
+    }
+
+    match /lpj_penyedia/{id} {
+      allow get: if masuk();
+      allow list: if masuk() && batasDaftar(500);
+      allow create: if masuk() && hanya(kunciPenyedia()) && wajib(kunciPenyedia())
+        && penyediaSah(baru()) && baru().aktif == true && auditBuat();
+      allow update: if (keuangan() || lama().dibuatOleh == uid()) && hanya(kunciPenyedia())
+        && penyediaSah(baru()) && auditUbah();
+      allow delete: if false;
     }
 
     match /lpj_nomor/{nomor} {
@@ -802,21 +826,29 @@ service cloud.firestore {
         && teksIsi(d.nomor, 120) && tanggal(d.tanggal) && idSah(d.tahunNodeId);
     }
 
-    // Pasangan KRO → urusan/subseksi per tahun anggaran (Ringkasan Pagu); kunci peta = jalur kode KRO
-    function kunciKroUnit() { return ['tahunAnggaran', 'kroUnit'].concat(kunciAudit()); }
-    function kroUnitSah(d, t) {
+    // Alokasi Pagu per tahun anggaran (Ringkasan Pagu): jalur kode MAK tingkat mana pun → unit kerja;
+    // setelan turun ke bawah sampai ada setelan lebih dalam (dihitung klien, rules hanya bentuknya)
+    function kunciAlokasiPagu() { return ['tahunAnggaran', 'alokasi'].concat(kunciAudit()); }
+    function alokasiPaguSah(d, t) {
       return tahun(d.tahunAnggaran) && t == string(d.tahunAnggaran)
-        && d.kroUnit is map && d.kroUnit.size() <= 500;
+        && d.alokasi is map && d.alokasi.size() <= 1000;
     }
 
-    match /mak_kro_unit/{t} {
+    match /mak_alokasi_pagu/{t} {
       allow get: if masuk();
       allow list: if masuk() && batasDaftar(20);
-      allow create: if keuangan() && hanya(kunciKroUnit()) && wajib(kunciKroUnit())
-        && kroUnitSah(baru(), t) && tahunTerbuka(baru()) && auditBuat();
-      allow update: if keuangan() && hanya(kunciKroUnit()) && kroUnitSah(baru(), t)
+      allow create: if keuangan() && hanya(kunciAlokasiPagu()) && wajib(kunciAlokasiPagu())
+        && alokasiPaguSah(baru(), t) && tahunTerbuka(baru()) && auditBuat();
+      allow update: if keuangan() && hanya(kunciAlokasiPagu()) && alokasiPaguSah(baru(), t)
         && tahunTerbuka(lama()) && auditUbah();
       allow delete: if false;
+    }
+
+    // Pasangan KRO → unit dari halaman Atur KRO lama: hanya-baca, ditawarkan sekali sebagai setelan
+    // awal Alokasi Pagu
+    match /mak_kro_unit/{t} {
+      allow get: if masuk();
+      allow list, create, update, delete: if false;
     }
 
     match /mak_dipa/{t} {

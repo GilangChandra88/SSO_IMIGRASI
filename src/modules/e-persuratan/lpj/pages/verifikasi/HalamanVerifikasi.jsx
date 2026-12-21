@@ -24,7 +24,13 @@ import { keDate } from '@/utils/nilai';
 import { pesanGalat } from '@/utils/pesanGalat';
 import { useDokumenLpj } from '../../hooks/useDokumenLpj';
 import { useMakBerkas } from '../../hooks/useMakBerkas';
-import { selesaikanVerifikasi, simpanKoreksi, ubahDokumen } from '../../services/keuanganDb';
+import { useBagianLembar } from '../../hooks/useBagianLembar';
+import {
+  selesaikanVerifikasi,
+  simpanBagianLembar,
+  simpanKoreksi,
+  ubahDokumen,
+} from '../../services/keuanganDb';
 import { resolveDokumen, tanggalPejabat } from '../../utils/dokumenLpj';
 import { cetakGabungan } from '../../utils/cetakPdf';
 import {
@@ -53,6 +59,7 @@ import ProgressBar from '../../ui/ProgressBar';
 import LampiranViewer from '../../components/LampiranViewer';
 import { InfoBerkasVerif, TabelPelaksana } from '../../components/verifikasi/InfoBerkasVerif';
 import CatatanSakti from '../../components/verifikasi/CatatanSakti';
+import BagianLembar from '../../components/verifikasi/BagianLembar';
 import { EditTransaksi, TabelTransaksi } from '../../components/verifikasi/DetailTransaksi';
 import PemeriksaanDokumen from '../../components/verifikasi/PemeriksaanDokumen';
 import ModalCetakSemua from '../../components/verifikasi/ModalCetakSemua';
@@ -88,12 +95,15 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
   const { pejabatPada } = usePejabat();
   const { mak, opsiItem, versi, loading: memuatMak } = useMakBerkas(pack, keuangan);
   const verif = verifOf(keuangan);
+  // "Bagian" Lembar Verifikasi bila pelaksana utamanya supplier: dari Alokasi Pagu atau pilihan Keuangan
+  const bagian = useBagianLembar(pack, keuangan);
   const dok = useDokumenLpj({
     pack,
     showToast,
     mak,
     pejabat: keuangan?.pejabatBeku,
     verifikasi: verif,
+    bagianAlokasi: bagian.otomatis?.nama || '',
   });
 
   const [detailBuka, setDetailBuka] = useState(true);
@@ -232,6 +242,17 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
       showToast('Data MAK masih dimuat. Coba lagi sebentar.', 'error');
       return false;
     }
+    // Pelaksana utama supplier: "Bagian" Lembar Verifikasi wajib ada (alokasi atau pilihan Keuangan)
+    const bagianBeku = bagian.perlu ? verif.bagian || bagian.otomatis?.nama || '' : '';
+    if (bagian.perlu && bagian.memuat) {
+      showToast('Alokasi pagu masih dimuat. Coba lagi sebentar.', 'error');
+      return false;
+    }
+    if (bagian.perlu && !bagianBeku) {
+      setKonfirmasi(false);
+      showToast('Pilih Bagian untuk Lembar Verifikasi lebih dulu.', 'error');
+      return false;
+    }
     // POK & pejabat dibekukan: Lembar Verifikasi tidak berubah walau pagu/pejabat berganti
     const pejabatBeku = Object.fromEntries(
       Object.entries(pejabatSaatSelesai()).filter(([, orang]) => orang),
@@ -242,6 +263,7 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
         {
           pokBeku: pokUntukDibekukan(pack, verif, mak),
           pejabatBeku,
+          bagian: bagianBeku,
         },
         user.uid,
       ),
@@ -356,6 +378,23 @@ export default function HalamanVerifikasi({ pack, keuangan, user }) {
                 className={`flex flex-col gap-3 sm:gap-4 p-2.5 sm:px-5 sm:pt-[18px] sm:pb-5 rounded-[14px] border border-l-[3px] border-l-[#2563EB] dark:border-l-[#3B82F6] ${T.surface2} ${T.border}`}
               >
                 <InfoBerkasVerif pack={pack} onSalin={() => salin(pack, showToast)} />
+                {(bagian.perlu || (kunci && verif.bagian)) && (
+                  <BagianLembar
+                    otomatis={bagian.otomatis}
+                    nilai={verif.bagian || ''}
+                    memuat={bagian.memuat}
+                    kunci={kunci}
+                    sibuk={menyimpan}
+                    onUbah={async (nama) => {
+                      setMenyimpan(true);
+                      await jalankan(
+                        simpanBagianLembar(pack.id, nama, user.uid),
+                        'Gagal menyimpan bagian.',
+                      );
+                      setMenyimpan(false);
+                    }}
+                  />
+                )}
                 <div className="flex items-center justify-between gap-2.5 -mb-1.5">
                   <div className={`${XLBL} flex items-center gap-2`}>
                     Detail Transaksi

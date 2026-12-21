@@ -1,30 +1,30 @@
 /**
- * Data halaman Ringkasan Pagu & Atur KRO: pasangan KRO → unit satu tahun (`mak_kro_unit`) dan node
- * Item LPJ yang tercatat di versi MAK lain (beserta induknya sampai Program), supaya realisasi LPJ
- * dari versi sebelum revisi tetap masuk ke KRO-nya.
+ * Data halaman Ringkasan Pagu & Alokasi Pagu: node Item LPJ yang tercatat di versi MAK lain (beserta
+ * induknya sampai Program), supaya realisasi LPJ dari versi sebelum revisi tetap masuk ke alokasinya,
+ * dan pasangan KRO lama (`mak_kro_unit`, hanya-baca) untuk dimuat sekali ke Alokasi Pagu.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { collection, documentId, getDocs, limit, query, where } from 'firebase/firestore';
+import { collection, doc, documentId, getDocs, limit, query, where } from 'firebase/firestore';
 import { db } from '@/config/firebase';
 import { KOLEKSI } from '@/config/koleksi';
 import { showToast } from '@/utils/toastStore';
 import { usePantauBersama } from '@/utils/usePantauBersama';
-import { refKroUnit } from '../services/kroUnitDb';
 
 const PER_KUERI = 30; // batas operator `in` Firestore
 const MAKS_PUTARAN = 9; // Item → … → Versi MAK
 
-/** @param {number|null} tahun  null = tidak membaca apa pun */
-export function useKroUnit(tahun) {
-  const { data, memuat, galat } = usePantauBersama(
+/**
+ * Pasangan KRO → unit dari halaman Atur KRO lama (sebelum Alokasi Pagu), hanya untuk ditawarkan
+ * sebagai setelan awal tahun yang belum punya alokasi.
+ * @param {number|null} tahun  null = tidak membaca apa pun
+ */
+export function useKroUnitLama(tahun) {
+  const { data, memuat } = usePantauBersama(
     Number.isInteger(tahun) ? `mak_kro_unit:${tahun}` : null,
-    () => refKroUnit(tahun),
-    { tahanMs: Infinity, pesan: 'Gagal memuat pasangan KRO.' },
+    () => doc(db, KOLEKSI.makKroUnit, String(tahun)),
+    { tahanMs: 0, pesan: 'Gagal memuat pasangan KRO lama.' },
   );
-  return useMemo(
-    () => ({ ada: !!data, kroUnit: data?.kroUnit || {}, memuat, galat }),
-    [data, memuat, galat],
-  );
+  return useMemo(() => ({ kroUnit: data?.kroUnit || {}, memuat }), [data, memuat]);
 }
 
 // Node MAK dari versi lain jarang berubah; disimpan selama halaman terbuka (logout memuat ulang).

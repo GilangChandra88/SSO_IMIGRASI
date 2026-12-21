@@ -1,6 +1,6 @@
 /**
  * Ringkasan Pagu (`/e-persuratan/ringkasan-pagu`), terbuka untuk semua pegawai: pagu, realisasi, dan
- * sisa SAKTI per urusan/subseksi menurut pasangan KRO (Atur KRO di MAK Setup), dari versi MAK yang
+ * sisa SAKTI per urusan/subseksi menurut Alokasi Pagu (MAK Setup), dari versi MAK yang
  * berlaku hari ini. Kolom LPJ di Aplikasi = realisasi LPJ bernomor (`mak_rekap`) sebagai informasi;
  * sisa tetap mengikuti SAKTI.
  */
@@ -16,7 +16,8 @@ import { ADMIN, FONT, STATUS, T } from '@/utils/uiTokens';
 import { namaPeriode } from '../../makPohon';
 import { useRekapMak } from '../../useRekapMak';
 import { useMakBerlaku } from '../../useVersiMak';
-import { useKroUnit, useNodeLuarVersi } from '../hooks/useRingkasanPagu';
+import { useAlokasiPagu } from '../../alokasiPagu';
+import { useNodeLuarVersi } from '../hooks/useRingkasanPagu';
 import { HALAMAN } from '../kelas';
 import { persenSerap, rupiah, susunRingkasan } from '../utils/ringkasanPagu';
 
@@ -26,7 +27,7 @@ const BELUM = '__belum__';
 
 const persen = (n) => `${n.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`;
 
-// Kolom angka tiap baris KRO (label tampil di ponsel, judul kolom di layar lebar)
+// Kolom angka tiap baris alokasi (label tampil di ponsel, judul kolom di layar lebar)
 const KOLOM = [
   { key: 'pagu', label: 'Pagu' },
   { key: 'realisasi', label: 'Realisasi SAKTI', tinta: STATUS.warnInk },
@@ -66,21 +67,34 @@ function Statistik({ label, nilai, ket, tinta = T.ink, i }) {
   );
 }
 
-function BarisKro({ b }) {
+function BarisAlokasi({ b }) {
   return (
     <div
       className={`grid grid-cols-2 gap-x-4 gap-y-1.5 px-4 py-3 border-b last:border-b-0 sm:items-center ${GRID} ${T.border}`}
     >
       <div className="col-span-2 sm:col-span-1 min-w-0">
         <p className={`text-[13.3px] font-semibold ${T.ink}`}>
+          <span className={`text-[10px] font-bold uppercase tracking-[.04em] mr-1.5 ${T.inkMuted}`}>
+            {b.tingkat}
+          </span>
           <span className={`${FONT.mono} text-[12.5px] ${T.ink2} mr-2`}>{b.kode}</span>
           {b.nama}
         </p>
         <p className={`text-[11.5px] mt-0.5 ${T.inkMuted}`}>
-          {b.jalur}
-          {b.diluarVersi && ' · tidak ada di versi MAK yang berlaku'}
+          {b.jalur && `dalam ${b.jalur}`}
+          {b.diluarVersi && ' · ada LPJ dari versi MAK lain'}
           {b.unitHilang && ' · unitnya sudah nonaktif'}
         </p>
+        {b.pengecualian.length > 0 && (
+          <ul className={`text-[11.5px] mt-1 space-y-0.5 ${STATUS.infoInk}`}>
+            {b.pengecualian.map((p) => (
+              <li key={p.kunci}>
+                kecuali {p.tingkat} <span className={FONT.mono}>{p.kode}</span>
+                {p.nama ? ` ${p.nama}` : ''} → {p.unitNama}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       {KOLOM.map((k) => (
         <p key={k.key} className={`text-[12.5px] sm:text-right ${FONT.mono} ${k.tinta || T.ink}`}>
@@ -128,7 +142,7 @@ function KartuUnit({ judul, sub, baris, total, i, redup = false, catatan }) {
       <div
         className={`hidden sm:grid gap-x-4 px-4 py-2 text-[10.5px] font-bold uppercase tracking-[.05em] border-b ${GRID} ${T.border} ${T.surface2} ${T.inkMuted}`}
       >
-        <span>KRO</span>
+        <span>Bagian MAK</span>
         {KOLOM.map((k) => (
           <span key={k.key} className="text-right">
             {k.label}
@@ -136,7 +150,7 @@ function KartuUnit({ judul, sub, baris, total, i, redup = false, catatan }) {
         ))}
       </div>
       {baris.map((b) => (
-        <BarisKro key={b.kunci} b={b} />
+        <BarisAlokasi key={b.kunci} b={b} />
       ))}
     </section>
   );
@@ -156,13 +170,13 @@ export default function RingkasanPagu() {
   const rekapItem = rekap?.item;
   const idLpj = useMemo(() => Object.keys(rekapItem || {}), [rekapItem]);
   const luar = useNodeLuarVersi(idLpj, nodes);
-  const { kroUnit, memuat: memuatPasangan } = useKroUnit(tahun);
+  const { alokasi, memuat: memuatPasangan } = useAlokasiPagu(tahun);
   const { aktif: unitAktif, memuat: memuatUnit } = useUnitKerja();
   const memuat = memuatMak || memuatRekap || memuatPasangan || memuatUnit || luar.memuatAwal;
 
   const ringkasan = useMemo(
-    () => susunRingkasan({ nodes, nodesLain: luar.nodes, rekapItem, kroUnit, unitAktif }),
-    [nodes, luar.nodes, rekapItem, kroUnit, unitAktif],
+    () => susunRingkasan({ nodes, nodesLain: luar.nodes, rekapItem, alokasi, unitAktif }),
+    [nodes, luar.nodes, rekapItem, alokasi, unitAktif],
   );
   const { kelompok, belum, total, lpjTakDikenal } = ringkasan;
   const kelompokTampil = kelompok.filter(
@@ -179,8 +193,8 @@ export default function RingkasanPagu() {
     }
   };
 
-  const keAturKro = () =>
-    navigate('/e-persuratan/mak-setup/kro', { state: { tahun, versiId: versi?.id || '' } });
+  const keAlokasi = () =>
+    navigate('/e-persuratan/mak-setup/alokasi', { state: { tahun, versiId: versi?.id || '' } });
 
   const periode = versi?.sumber?.periode ? namaPeriode(versi.sumber.periode) : '';
 
@@ -225,7 +239,7 @@ export default function RingkasanPagu() {
                     {k.unit.nama}
                   </option>
                 ))}
-                {belum.baris.length > 0 && <option value={BELUM}>Belum dipasangkan</option>}
+                {belum.baris.length > 0 && <option value={BELUM}>Belum dialokasikan</option>}
               </select>
             </label>
           )}
@@ -233,10 +247,10 @@ export default function RingkasanPagu() {
             <button
               type="button"
               className={`inline-flex items-center gap-[7px] px-[13px] py-2 rounded-[9px] text-[12.5px] font-bold border cursor-pointer ${T.borderStrong} ${T.ink} ${T.hoverSurface2}`}
-              onClick={keAturKro}
+              onClick={keAlokasi}
             >
               <FaUsersCog size={12} />
-              Atur KRO
+              Alokasi Pagu
             </button>
           )}
         </div>
@@ -279,10 +293,10 @@ export default function RingkasanPagu() {
             <div className={ADMIN.warnBanner}>
               <FaExclamationTriangle size={12} className="shrink-0 mt-0.5" />
               <span>
-                KRO {tahun} belum dipasangkan dengan urusan/subseksi.
+                Pagu {tahun} belum dialokasikan ke urusan/subseksi.
                 {bolehAtur
-                  ? ' Tekan Atur KRO untuk memasangkannya.'
-                  : ' Pasangan diatur oleh Keuangan.'}
+                  ? ' Tekan Alokasi Pagu untuk mengaturnya.'
+                  : ' Alokasi diatur oleh Keuangan.'}
               </span>
             </div>
           )}
@@ -301,8 +315,8 @@ export default function RingkasanPagu() {
           {tampilBelum && (
             <KartuUnit
               i={kelompokTampil.length + 1}
-              judul="Belum dipasangkan"
-              sub="KRO yang belum punya urusan/subseksi"
+              judul="Belum dialokasikan"
+              sub="Bagian MAK yang belum punya urusan/subseksi, per KRO"
               baris={belum.baris}
               total={belum.total}
               redup
@@ -316,7 +330,7 @@ export default function RingkasanPagu() {
               Aplikasi = total LPJ yang sudah bernomor di aplikasi; sebagian mungkin sudah termasuk
               di realisasi SAKTI, jadi tidak mengurangi sisa.
               {lpjTakDikenal > 0 &&
-                ` LPJ senilai ${rupiah(lpjTakDikenal)} tidak bisa dikaitkan ke KRO mana pun.`}
+                ` LPJ senilai ${rupiah(lpjTakDikenal)} tidak bisa dikaitkan ke bagian MAK mana pun.`}
             </span>
           </p>
         </div>

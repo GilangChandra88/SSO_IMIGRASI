@@ -973,6 +973,26 @@ await cek(
   ubah(U.keu, KEU_B2, { arsip: { drppId: 'D1' }, diubahOleh: 'uKEU' }, ['diubahPada']),
 );
 await cek(
+  'Keuangan mencatat bagian Lembar Verifikasi (pelaksana utama supplier)',
+  true,
+  ubah(
+    U.keu,
+    KEU_B2,
+    { verifikasi: { selesai: true, bagian: 'Urusan Contoh' }, diubahOleh: 'uKEU' },
+    ['diubahPada'],
+  ),
+);
+await cek(
+  'bagian Lembar Verifikasi lebih dari 120 karakter',
+  false,
+  ubah(
+    U.keu,
+    KEU_B2,
+    { verifikasi: { selesai: true, bagian: 'B'.repeat(121) }, diubahOleh: 'uKEU' },
+    ['diubahPada'],
+  ),
+);
+await cek(
   'no. kwitansi SAKTI lebih dari 60 karakter',
   false,
   ubah(
@@ -1167,86 +1187,176 @@ await cek(
   buat(U.keu, 'mak_perubahan/P1', { jenis: 'ubah' }),
 );
 
-// Pasangan KRO → urusan/subseksi (Ringkasan Pagu)
-const kroUnit = {
+// Alokasi Pagu: jalur kode MAK (tingkat mana pun) → urusan/subseksi (Ringkasan Pagu)
+const alokasiPagu = {
   tahunAnggaran: TAHUN,
-  kroUnit: { 'WA/0000/EBA': 'unitA', 'BF/6161/BMA': 'unitB' },
+  alokasi: { 'WA/0000/EBA': 'unitA', 'WA/0000/EBA/001/051': 'unitB', 'BF/6161': 'unitB' },
   ...audit('uKEU'),
 };
 await cek(
-  'Keuangan membuat pasangan KRO-unit',
+  'Keuangan membuat alokasi pagu',
   true,
-  buat(U.keu, `mak_kro_unit/${TAHUN}`, kroUnit, AUDIT),
+  buat(U.keu, `mak_alokasi_pagu/${TAHUN}`, alokasiPagu, AUDIT),
 );
 await cek(
-  'pegawai membuat pasangan KRO-unit',
+  'pegawai membuat alokasi pagu',
   false,
   buat(
     U.pg,
-    `mak_kro_unit/${TAHUN + 1}`,
-    { ...kroUnit, tahunAnggaran: TAHUN + 1, ...audit('uPG') },
+    `mak_alokasi_pagu/${TAHUN + 1}`,
+    { ...alokasiPagu, tahunAnggaran: TAHUN + 1, ...audit('uPG') },
     AUDIT,
   ),
 );
 await cek(
-  'pasangan KRO-unit dengan ID beda dari tahunnya',
+  'alokasi pagu dengan ID beda dari tahunnya',
   false,
-  buat(U.keu, `mak_kro_unit/${TAHUN + 1}`, kroUnit, AUDIT),
+  buat(U.keu, `mak_alokasi_pagu/${TAHUN + 1}`, alokasiPagu, AUDIT),
 );
 await cek(
-  'pasangan KRO-unit tahun yang sudah ditutup (Keuangan)',
+  'alokasi pagu tahun yang sudah ditutup (Keuangan)',
   false,
-  buat(U.keu, `mak_kro_unit/${TAHUN - 2}`, { ...kroUnit, tahunAnggaran: TAHUN - 2 }, AUDIT),
+  buat(U.keu, `mak_alokasi_pagu/${TAHUN - 2}`, { ...alokasiPagu, tahunAnggaran: TAHUN - 2 }, AUDIT),
 );
 await cek(
-  'pasangan KRO-unit berupa daftar, bukan peta',
+  'alokasi pagu berupa daftar, bukan peta',
   false,
   buat(
     U.keu,
-    `mak_kro_unit/${TAHUN - 1}`,
-    { ...kroUnit, tahunAnggaran: TAHUN - 1, kroUnit: ['unitA'] },
+    `mak_alokasi_pagu/${TAHUN - 1}`,
+    { ...alokasiPagu, tahunAnggaran: TAHUN - 1, alokasi: ['unitA'] },
     AUDIT,
   ),
 );
 await cek(
-  'pasangan KRO-unit dengan field lain',
+  'alokasi pagu dengan field lain',
   false,
   buat(
     U.keu,
-    `mak_kro_unit/${TAHUN - 1}`,
-    { ...kroUnit, tahunAnggaran: TAHUN - 1, catatan: 'x' },
+    `mak_alokasi_pagu/${TAHUN - 1}`,
+    { ...alokasiPagu, tahunAnggaran: TAHUN - 1, catatan: 'x' },
     AUDIT,
   ),
 );
 await cek(
-  'Keuangan mengubah pasangan KRO-unit',
+  'Keuangan mengubah alokasi pagu',
   true,
   ubah(
     U.keu,
-    `mak_kro_unit/${TAHUN}`,
-    { kroUnit: { 'WA/0000/EBA': 'unitB' }, diubahOleh: 'uKEU' },
+    `mak_alokasi_pagu/${TAHUN}`,
+    { alokasi: { 'WA/0000/EBA': 'unitB' }, diubahOleh: 'uKEU' },
     ['diubahPada'],
   ),
 );
 await cek(
-  'pegawai mengubah pasangan KRO-unit',
+  'pegawai mengubah alokasi pagu',
   false,
-  ubah(U.pg, `mak_kro_unit/${TAHUN}`, { kroUnit: {}, diubahOleh: 'uPG' }, ['diubahPada']),
+  ubah(U.pg, `mak_alokasi_pagu/${TAHUN}`, { alokasi: {}, diubahOleh: 'uPG' }, ['diubahPada']),
 );
 await cek(
-  'pasangan KRO-unit dipindah ke tahun lain',
+  'alokasi pagu dipindah ke tahun lain',
   false,
-  ubah(U.keu, `mak_kro_unit/${TAHUN}`, { tahunAnggaran: TAHUN + 1, diubahOleh: 'uKEU' }, [
+  ubah(U.keu, `mak_alokasi_pagu/${TAHUN}`, { tahunAnggaran: TAHUN + 1, diubahOleh: 'uKEU' }, [
     'diubahPada',
   ]),
 );
-await cek('pegawai membaca pasangan KRO-unit', true, ambil(U.pg, `mak_kro_unit/${TAHUN}`));
+await cek('pegawai membaca alokasi pagu', true, ambil(U.pg, `mak_alokasi_pagu/${TAHUN}`));
 await cek(
-  'pengguna tanpa klaim membaca pasangan KRO-unit',
+  'pengguna tanpa klaim membaca alokasi pagu',
   false,
-  ambil(U.tanpaKlaim, `mak_kro_unit/${TAHUN}`),
+  ambil(U.tanpaKlaim, `mak_alokasi_pagu/${TAHUN}`),
 );
-await cek('Keuangan menghapus pasangan KRO-unit', false, hapusDok(U.keu, `mak_kro_unit/${TAHUN}`));
+await cek('Keuangan menghapus alokasi pagu', false, hapusDok(U.keu, `mak_alokasi_pagu/${TAHUN}`));
+// Pasangan Atur KRO lama: hanya-baca (dimuat sekali ke Alokasi Pagu)
+await buat(U.owner, `mak_kro_unit/${TAHUN}`, {
+  tahunAnggaran: TAHUN,
+  kroUnit: { 'WA/0000/EBA': 'unitA' },
+  ...audit('uKEU'),
+});
+await cek('pegawai membaca pasangan KRO lama', true, ambil(U.pg, `mak_kro_unit/${TAHUN}`));
+await cek(
+  'Keuangan membuat pasangan KRO lama',
+  false,
+  buat(
+    U.keu,
+    `mak_kro_unit/${TAHUN}`,
+    { tahunAnggaran: TAHUN, kroUnit: { 'WA/0000/EBA': 'unitA' }, ...audit('uKEU') },
+    AUDIT,
+  ),
+);
+// Supplier (lpj_penyedia): dibuat semua pegawai, diubah pembuat atau Keuangan, tidak dihapus
+const penyedia = {
+  nama: 'CV Contoh Jaya',
+  jenisIdentitas: 'nik',
+  nomorIdentitas: '0000000000000000',
+  jabatan: 'Direktur',
+  pangkat: '',
+  aktif: true,
+};
+await cek(
+  'pegawai menambah supplier',
+  true,
+  buat(U.pg, 'lpj_penyedia/S1', { ...penyedia, ...audit('uPG') }, AUDIT),
+);
+await cek(
+  'pegawai menambah supplier dengan NIK bukan 16 digit',
+  false,
+  buat(U.pg, 'lpj_penyedia/S2', { ...penyedia, nomorIdentitas: '12345', ...audit('uPG') }, AUDIT),
+);
+await cek(
+  'pegawai menambah supplier ber-NPWP 15 digit',
+  true,
+  buat(
+    U.pg,
+    'lpj_penyedia/S3',
+    { ...penyedia, jenisIdentitas: 'npwp', nomorIdentitas: '000000000000000', ...audit('uPG') },
+    AUDIT,
+  ),
+);
+await cek(
+  'pegawai menambah supplier dengan jenis identitas lain',
+  false,
+  buat(U.pg, 'lpj_penyedia/S4', { ...penyedia, jenisIdentitas: 'sim', ...audit('uPG') }, AUDIT),
+);
+await cek(
+  'pegawai menambah supplier yang langsung nonaktif',
+  false,
+  buat(U.pg, 'lpj_penyedia/S5', { ...penyedia, aktif: false, ...audit('uPG') }, AUDIT),
+);
+await cek(
+  'pegawai menambah supplier atas nama orang lain',
+  false,
+  buat(U.pg, 'lpj_penyedia/S6', { ...penyedia, ...audit('uPG2') }, AUDIT),
+);
+await cek(
+  'pembuat mengubah suppliernya',
+  true,
+  ubah(U.pg, 'lpj_penyedia/S1', { jabatan: 'Pemilik', diubahOleh: 'uPG' }, ['diubahPada']),
+);
+await cek(
+  'pegawai lain mengubah supplier',
+  false,
+  ubah(U.pg2, 'lpj_penyedia/S1', { jabatan: 'Pemilik', diubahOleh: 'uPG2' }, ['diubahPada']),
+);
+await cek(
+  'Keuangan menonaktifkan supplier pegawai lain',
+  true,
+  ubah(U.keu, 'lpj_penyedia/S1', { aktif: false, diubahOleh: 'uKEU' }, ['diubahPada']),
+);
+await cek(
+  'pembuat mengganti pencatat pembuat supplier',
+  false,
+  ubah(U.pg, 'lpj_penyedia/S3', { dibuatOleh: 'uPG2', diubahOleh: 'uPG' }, ['diubahPada']),
+);
+await cek('pegawai membaca supplier', true, ambil(U.pg2, 'lpj_penyedia/S1'));
+await cek('pegawai mendaftar supplier', true, daftar(U.pg2, 'lpj_penyedia', { limit: 500 }));
+await cek(
+  'pegawai mendaftar supplier tanpa batas wajar',
+  false,
+  daftar(U.pg2, 'lpj_penyedia', { limit: 1000 }),
+);
+await cek('pengguna tanpa klaim membaca supplier', false, ambil(U.tanpaKlaim, 'lpj_penyedia/S1'));
+await cek('pembuat menghapus supplier', false, hapusDok(U.pg, 'lpj_penyedia/S3'));
 await cek(
   'Keuangan membaca simpanan node terhapus',
   false,

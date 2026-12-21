@@ -25,6 +25,7 @@ import {
 } from './lpjLogic';
 import { tingkatUnit } from '@/utils/unitKerja';
 import { sisaItem } from '../../makPohon';
+import { adalahSupplier } from './supplier';
 
 export const TAHAP = [
   { key: 'draft', label: 'Draft', kosong: 'Belum ada berkas yang belum memiliki ID LPJ.' },
@@ -425,6 +426,19 @@ export function bagianNonPerjadin(berkas, unitPegawai) {
   return unit?.nama || '';
 }
 
+/**
+ * Isi "Bagian" Lembar Verifikasi. Perjadin: seksi di SPD. Non-Perjadin: bagian yang dicatat
+ * Keuangan (`verifikasi.bagian`, dibekukan saat verifikasi selesai); bila belum ada dan pelaksana
+ * utamanya supplier: unit Alokasi Pagu MAK berkas (`bagianAlokasi`); selain itu unit kerja pelaksana.
+ * @param {{ verifikasi?, unitPegawai?, bagianAlokasi?: string }} konteks
+ */
+export function bagianLembar(berkas, { verifikasi, unitPegawai, bagianAlokasi } = {}) {
+  if (isPerjadin(berkas)) return berkas.spd?.seksi || '';
+  if (verifikasi?.bagian) return verifikasi.bagian;
+  if (adalahSupplier(pelaksanaUtamaOf(berkas))) return bagianAlokasi || '';
+  return bagianNonPerjadin(berkas, unitPegawai);
+}
+
 /** Isi "Catatan Staf PPK": "Lengkap", atau dokumen wajib yang belum diperiksa. */
 export function catatanLembar(docs, verif) {
   const tunggu = wajibBelum(docs, verif);
@@ -438,10 +452,10 @@ export function catatanLembar(docs, verif) {
 /**
  * Data lengkap Lembar Verifikasi untuk template PDF `lembar-verifikasi` di
  * src/components/SuratPreview/SuratPreviewCanvas.jsx (lewat resolveDokumen → `data.lembar`).
- * @param {{ mak?, pejabat?, verifikasi?, unitPegawai? }} konteks  verifikasi = bagian verifikasi
- *   keuangan/status; unitPegawai = pencari unit kerja pegawai (lihat bagianNonPerjadin)
+ * @param {{ mak?, pejabat?, verifikasi?, unitPegawai?, bagianAlokasi? }} konteks  verifikasi = bagian
+ *   verifikasi keuangan/status; unitPegawai & bagianAlokasi = lihat bagianLembar
  */
-export function dataLembar(berkas, { mak, pejabat, verifikasi, unitPegawai } = {}) {
+export function dataLembar(berkas, { mak, pejabat, verifikasi, unitPegawai, bagianAlokasi } = {}) {
   const verif = verifikasi || {};
   const perjadin = isPerjadin(berkas);
   const docs = semuaDokumen(kelompokDokumen(berkas));
@@ -452,7 +466,7 @@ export function dataLembar(berkas, { mak, pejabat, verifikasi, unitPegawai } = {
     meta: [
       [
         ['Biro/ Divisi', 'Sub Bagian Tata Usaha'],
-        ['Bagian', (perjadin ? berkas.spd?.seksi : bagianNonPerjadin(berkas, unitPegawai)) || ''],
+        ['Bagian', bagianLembar(berkas, { verifikasi: verif, unitPegawai, bagianAlokasi })],
         ['Kegiatan', uraianOf(berkas)],
       ],
       [

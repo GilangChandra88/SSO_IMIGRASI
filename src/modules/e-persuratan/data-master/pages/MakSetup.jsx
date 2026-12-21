@@ -264,11 +264,11 @@ export default function MakSetup() {
       <button
         type="button"
         className={`${MAK_BTN} cursor-pointer ${T.borderStrong} ${T.ink} ${T.hoverSurface2}`}
-        title="Pasangkan KRO dengan urusan/subseksi (untuk Ringkasan Pagu)"
-        onClick={() => navigate('kro', { state: { tahun, versiId: versi?.id || '' } })}
+        title="Tentukan urusan/subseksi pemilik tiap bagian MAK (untuk Ringkasan Pagu)"
+        onClick={() => navigate('alokasi', { state: { tahun, versiId: versi?.id || '' } })}
       >
         <FaUsersCog size={11} />
-        Atur KRO
+        Alokasi Pagu
       </button>
       <button
         type="button"
@@ -444,6 +444,7 @@ export default function MakSetup() {
             denganPagu
             denganStatus
             hanyaTambahan
+            denganTingkatTampil
             viewTambahan={[viewRekap]}
             slotToolbar={slotToolbar}
             isianTambahan={isianItem}
