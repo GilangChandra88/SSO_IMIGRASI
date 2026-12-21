@@ -16,26 +16,46 @@ const keDataUrl = (blob) =>
     r.readAsDataURL(blob);
   });
 
+/** Rasio lebar/tinggi gambar (untuk susunan foto di kertas, @/utils/tataFoto); null bila gagal. */
+async function rasioGambar(blob) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const r = bmp.width / bmp.height;
+    bmp.close();
+    return r;
+  } catch {
+    return null;
+  }
+}
+
 /** true bila dokumen ini Laporan Kegiatan yang punya foto tetapi gambarnya belum dimuat. */
 export const perluFotoLaporan = (dok) =>
   dok?.kind === 'pdf' && !dok.data?.lap_foto && (dok.data?.lap_foto_berkas || []).length > 0;
 
 /**
  * Lengkapi data Laporan Kegiatan dengan gambar fotonya (`data.lap_foto`: data URL per foto, urut
- * sesuai unggahan; `null` = foto gagal dimuat, dicetak sebagai kotak keterangan). Dokumen lain
- * dikembalikan apa adanya.
+ * sesuai unggahan; `null` = foto gagal dimuat, dicetak sebagai kotak keterangan) dan rasio
+ * lebar/tinggi tiap foto (`data.lap_foto_rasio`). Dokumen lain dikembalikan apa adanya.
  */
 export async function lengkapiFotoLaporan(dok) {
   if (!perluFotoLaporan(dok)) return dok;
-  const lap_foto = await Promise.all(
+  const hasil = await Promise.all(
     dok.data.lap_foto_berkas.map(async (meta) => {
       try {
         const blob = await ambilBlob(meta.path);
-        return TIPE_PDF.includes(blob.type) ? await keDataUrl(blob) : null;
+        if (!TIPE_PDF.includes(blob.type)) return [null, null];
+        return Promise.all([keDataUrl(blob), rasioGambar(blob)]);
       } catch {
-        return null;
+        return [null, null];
       }
     }),
   );
-  return { ...dok, data: { ...dok.data, lap_foto } };
+  return {
+    ...dok,
+    data: {
+      ...dok.data,
+      lap_foto: hasil.map(([src]) => src),
+      lap_foto_rasio: hasil.map(([, rasio]) => rasio),
+    },
+  };
 }

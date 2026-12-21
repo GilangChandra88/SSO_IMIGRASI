@@ -2,14 +2,15 @@
  * Jembatan isi editor `contentEditable` ↔ blok teks bertanda (`@/utils/teksBerformat`).
  *
  * Isi editor selalu berbentuk BAKU: setiap anak langsung akar = satu blok
- * `<div data-jenis="p|li|lanjut" data-tingkat data-penanda data-nomor class>` berisi teks dan
+ * `<div data-jenis="p|li|lanjut" data-tingkat data-penanda data-nomor data-rata data-inden class>`
+ * (data-rata/data-inden = format paragraf itu sendiri, hanya bila bukan bawaan) berisi teks dan
  * `<b>`/`<i>`/`<u>` (plus `<br>` di akhir sebagai pengganjal baris kosong). Nomor butir (a., 1., •)
  * digambar CSS dari `data-nomor`, bukan elemen daftar browser, sehingga susunan di layar sama
  * dengan PDF. Isi dibangun dengan createElement/textContent (tanpa innerHTML); bila browser
  * mengubahnya ke bentuk lain (tempel, gabung baris, perintah format), isi dibaca ulang dengan
  * bacaBlok lalu dibangun ulang, jadi tag apa pun dari luar tidak pernah ikut tersimpan.
  */
-import { TINGKAT_MAKS, nomorButir } from '@/utils/teksBerformat';
+import { TINGKAT_MAKS, menjorok, nomorButir } from '@/utils/teksBerformat';
 
 /** Karakter penanda posisi kursor sementara (awal & akhir pilihan) saat isi dibaca ulang. */
 const KURSOR_AWAL = '';
@@ -19,13 +20,18 @@ const KURSOR_AKHIR = '';
 // 18 pt, paragraf berinden baris pertama 36 pt (48 px), paragraf lanjutan sejajar teks butir.
 const INDEN = ['', 'ml-6', 'ml-12', 'ml-18', 'ml-24'];
 const KELAS_JENIS = {
-  p: 'indent-12',
   li: 'relative pl-6 before:absolute before:left-0 before:content-[attr(data-nomor)]',
   lanjut: 'pl-6',
 };
 
+// Tanpa kelas = rata kiri-kanan dari wadahnya (text-justify)
+const KELAS_RATA = { kiri: 'text-left', tengah: 'text-center', kanan: 'text-right' };
+
 /** Kelas satu blok (dipakai juga tampilan baca-saja). */
-export const kelasBlok = (b) => `${KELAS_JENIS[b.jenis] || ''} ${INDEN[b.tingkat] || ''}`.trim();
+export const kelasBlok = (b) =>
+  [menjorok(b) ? 'indent-12' : '', KELAS_JENIS[b.jenis], INDEN[b.tingkat], KELAS_RATA[b.rata]]
+    .filter(Boolean)
+    .join(' ');
 
 const JENIS = new Set(['p', 'li', 'lanjut']);
 const PENANDA = new Set(['butir', 'angka', 'huruf']);
@@ -52,6 +58,8 @@ function descElemen(el) {
   if (!JENIS.has(jenis)) return null;
   const d = { jenis, tingkat: jenis === 'p' ? 0 : batasTingkat(el.dataset.tingkat) };
   if (jenis === 'li') d.penanda = PENANDA.has(el.dataset.penanda) ? el.dataset.penanda : 'angka';
+  if (KELAS_RATA[el.dataset.rata]) d.rata = el.dataset.rata;
+  if (jenis === 'p' && el.dataset.inden === '0') d.inden = false;
   return d;
 }
 
@@ -88,6 +96,8 @@ export function bacaBlok(akar) {
     const jenis = sesudahBr && desc.jenis !== 'p' ? 'lanjut' : desc.jenis;
     kini = { jenis, tingkat: desc.tingkat, isi: [] };
     if (jenis === 'li') kini.penanda = desc.penanda;
+    if (desc.rata) kini.rata = desc.rata;
+    if (jenis === 'p' && desc.inden === false) kini.inden = false;
     blok.push(kini);
   };
 
@@ -234,6 +244,10 @@ function pasangDesc(div, b) {
   div.dataset.tingkat = String(b.jenis === 'p' ? 0 : b.tingkat);
   if (b.jenis === 'li') div.dataset.penanda = b.penanda || 'angka';
   else delete div.dataset.penanda;
+  if (b.rata) div.dataset.rata = b.rata;
+  else delete div.dataset.rata;
+  if (b.jenis === 'p' && b.inden === false) div.dataset.inden = '0';
+  else delete div.dataset.inden;
   div.className = kelasBlok(b);
 }
 

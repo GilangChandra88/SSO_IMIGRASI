@@ -1,13 +1,5 @@
 import React, { useState } from 'react';
-import {
-  FaCheck,
-  FaChevronLeft,
-  FaCircleNotch,
-  FaEye,
-  FaRegSave,
-  FaRegTrashAlt,
-  FaUpload,
-} from 'react-icons/fa';
+import { FaCheck, FaChevronLeft, FaRegSave } from 'react-icons/fa';
 import { formatUkuran } from '@/utils/berkasStorage';
 import { PANJANG } from '@/utils/batas';
 import { teksKosong } from '@/utils/teksBerformat';
@@ -22,17 +14,16 @@ import {
   pesanUnggah,
   tambahGambar,
 } from '../../services/unggahan';
-import FotoBerkas from '../../components/FotoBerkas';
+import KertasFoto from '../../components/KertasFoto';
 import TombolKamera from '../../components/TombolKamera';
 import { pelaksanaTransaksi, pelaksanaUtamaOf } from '../../utils/lpjLogic';
 import {
-  UKURAN_KERTAS,
   dasarOtomatis,
   laporanFormatBaru,
+  penanggungJawabLaporan,
   waktuTempatOtomatis,
 } from '../../utils/laporanKegiatan';
-import { ADMIN, BTN, FORM, T } from '@/utils/uiTokens';
-import { ANIM, hapusBaris } from '@/utils/animasi';
+import { BTN, FORM, T } from '@/utils/uiTokens';
 
 const MAKS_FOTO = DAFTAR_GAMBAR.laporan.maks;
 const UKURAN_FOTO = formatUkuran(ATURAN_UNGGAHAN.laporan.maksByte);
@@ -73,8 +64,10 @@ export default function StepLaporan({ ctx }) {
       laporan: { ...laporanFormatBaru(prev.laporan, { judul: judulAwal }), ...patch },
     }));
     // Galat isian yang disunting hilang begitu diisi
-    const key = Object.keys(patch)[0];
-    if (errors[key]) setErrors({ ...errors, [key]: undefined });
+    const kunci = Object.keys(patch).filter((k) => errors[k]);
+    if (kunci.length) {
+      setErrors({ ...errors, ...Object.fromEntries(kunci.map((k) => [k, undefined])) });
+    }
   };
 
   // Isi otomatis A.4 Dasar (SP + DIPA) & B.2 Waktu dan Tempat (SPD); penanda tangan dari SPBy
@@ -127,6 +120,10 @@ export default function StepLaporan({ ctx }) {
   }
 
   const sudahSelesai = ctx.sudahSelesai('laporan');
+  const penanggungJawab = penanggungJawabLaporan(
+    { ...lap, terkunci: sudahSelesai },
+    pelaksanaUtamaOf(packView),
+  );
 
   function handleSelesai() {
     const e = {};
@@ -135,6 +132,9 @@ export default function StepLaporan({ ctx }) {
     LAP_SECTIONS.forEach(([key, , required]) => {
       if (required && teksKosong(lap[key])) e[key] = 'Wajib diisi';
     });
+    if (['utama', 'keduanya'].includes(lap.ttd) && !penanggungJawab) {
+      e.penanggungJawab = 'Pilih penanggung jawabnya';
+    }
     ISIAN_TEKS.forEach((key) => {
       if (String(lap[key] || '').length > PANJANG.teksLaporan) {
         e[key] = `Maksimal ${PANJANG.teksLaporan.toLocaleString('id-ID')} karakter`;
@@ -174,38 +174,11 @@ export default function StepLaporan({ ctx }) {
     <>
       {sudahSelesai && <BannerEditFase label="Laporan Kegiatan" />}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <p className={`text-[13px] ${T.inkMuted} max-w-[520px]`}>
-          Klik langsung pada kertas untuk mengisi laporan. Bagian bertanda{' '}
-          <span className="text-[#ef4444]">*</span> wajib diisi; A.4 Dasar, B.1 Pelaksana, dan B.2
-          Waktu &amp; Tempat terisi otomatis dari Surat Perintah &amp; SPD.
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`text-[12.5px] font-semibold ${T.ink2}`}>Ukuran kertas</span>
-          <div className={ADMIN.seg} role="radiogroup" aria-label="Ukuran kertas">
-            {Object.entries(UKURAN_KERTAS).map(([kode, u]) => (
-              <button
-                key={kode}
-                type="button"
-                role="radio"
-                aria-checked={ukuran === kode}
-                title={u.keterangan}
-                onClick={() => setLap({ ukuranKertas: kode })}
-                className={ukuran === kode ? ADMIN.segActive : ADMIN.segBtn}
-              >
-                {u.label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className={BTN.sm}
-            onClick={() => dok.lihat({ key: 'laporan', label: 'Laporan Kegiatan' })}
-          >
-            <FaEye size={12} /> Lihat PDF
-          </button>
-        </div>
-      </div>
+      <p className={`text-[13px] ${T.inkMuted} mb-2.5`}>
+        Klik langsung pada kertas untuk mengisi laporan. Bagian bertanda{' '}
+        <span className="text-[#ef4444]">*</span> wajib diisi; A.4 Dasar, B.1 Pelaksana, dan B.2
+        Waktu &amp; Tempat terisi otomatis dari Surat Perintah &amp; SPD.
+      </p>
 
       <div className="mb-3.5">
         <KertasLaporan
@@ -215,88 +188,37 @@ export default function StepLaporan({ ctx }) {
           uraian={judulAwal}
           pelaksana={sp.kepada || []}
           penandaTangan={pelaksanaTransaksi(packView)}
-          utama={pelaksanaUtamaOf(packView)}
+          penanggungJawab={penanggungJawab}
+          pegawai={ctx.pegawai || []}
+          loadingPegawai={ctx.loadingPeg}
           dasarAuto={dasarAuto}
           waktuAuto={waktuAuto}
-        />
+          onLihatPdf={() => dok.lihat({ key: 'laporan', label: 'Laporan Kegiatan' })}
+        >
+          <KertasFoto
+            fotos={fotos}
+            ukuran={ukuran}
+            judul={lap.judul || judulAwal}
+            sisa={fotoRoom}
+            uploading={uploading}
+            onFiles={handleFotoFiles}
+            onHapus={hapusFoto}
+          />
+        </KertasLaporan>
         {Object.values(errors).some(Boolean) && (
           <p className={FORM.err}>Masih ada bagian wajib yang kosong (ditandai merah di kertas).</p>
         )}
       </div>
 
-      <div className={FORM.card}>
-        <h3 className={`${FORM.cardTitle} mb-1`}>Lampiran Foto Kegiatan</h3>
-        <p className={`text-xs mb-3.5 ${T.ink2}`}>
-          Unggah foto dokumentasi kegiatan · JPG/PNG · diperkecil otomatis ke maks. {UKURAN_FOTO}{' '}
-          per foto · maksimal {MAKS_FOTO} foto ({fotos.length}/{MAKS_FOTO})
+      {/* Foto dokumentasi diunggah langsung di lembar lampiran (kertas di atas); di sini hanya
+          kamera & keterangan */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <p className={`text-[11.5px] ${T.inkMuted}`}>
+          Lampiran foto: {fotos.length}/{MAKS_FOTO} · JPG/PNG, diperkecil otomatis ke maks.{' '}
+          {UKURAN_FOTO} per foto · susunan di kertas sama dengan PDF.
         </p>
-        {fotos.length > 0 && (
-          <div
-            className={`grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2.5 ${fotoRoom > 0 ? 'mb-2.5' : ''}`}
-          >
-            {fotos.map((f) => (
-              <div
-                key={f.path}
-                className={`relative rounded-[10px] border overflow-hidden ${ANIM.meletup} ${T.border} ${T.surface2}`}
-              >
-                <FotoBerkas foto={f} />
-                <div className={`px-1.5 py-[5px] text-[10.5px] truncate ${T.ink2}`} title={f.nama}>
-                  {f.nama}
-                </div>
-                <button
-                  type="button"
-                  title="Hapus foto"
-                  aria-label={`Hapus foto ${f.nama}`}
-                  onClick={(e) =>
-                    hapusBaris(e.currentTarget.parentElement, () => hapusFoto(f), { geser: false })
-                  }
-                  className="absolute top-[5px] right-[5px] w-[26px] h-[26px] rounded-full bg-[rgba(15,20,30,.65)] text-white flex items-center justify-center"
-                >
-                  <FaRegTrashAlt size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        {fotoRoom > 0 && (
-          <label
-            className={`block rounded-[10px] border-2 border-dashed text-center cursor-pointer ${
-              fotos.length ? 'p-4' : 'p-[26px]'
-            } ${T.borderStrong} ${T.surface2} ${uploading ? 'opacity-60 pointer-events-none' : ''}`}
-          >
-            <input
-              type="file"
-              accept="image/jpeg,image/png"
-              multiple
-              hidden
-              disabled={uploading}
-              onChange={(e) => {
-                handleFotoFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            <div className={`flex justify-center mb-2 ${T.inkMuted}`}>
-              {uploading ? (
-                <FaCircleNotch className="animate-spin" size={16} />
-              ) : (
-                <FaUpload size={16} />
-              )}
-            </div>
-            <div className={`text-[13.5px] font-semibold ${T.ink}`}>
-              {uploading
-                ? 'Mengunggah foto…'
-                : fotos.length
-                  ? `Tambah foto lagi (${fotoRoom} slot tersisa)`
-                  : 'Klik untuk upload foto kegiatan'}
-            </div>
-            <div className={`text-xs mt-1 ${T.inkMuted}`}>
-              JPG atau PNG, diperkecil otomatis — bisa pilih beberapa sekaligus
-            </div>
-          </label>
-        )}
         {fotoRoom > 0 ? (
           <TombolKamera
-            lebar
             label="Ambil Foto dengan Kamera"
             disabled={uploading}
             onFiles={handleFotoFiles}
@@ -306,7 +228,7 @@ export default function StepLaporan({ ctx }) {
             Sudah mencapai batas maksimal {MAKS_FOTO} foto.
           </p>
         )}
-        {errors.fotoData && <p className={FORM.err}>{errors.fotoData}</p>}
+        {errors.fotoData && <p className={`${FORM.err} basis-full`}>{errors.fotoData}</p>}
       </div>
 
       <div className="flex flex-wrap justify-end items-center gap-2 pb-6">

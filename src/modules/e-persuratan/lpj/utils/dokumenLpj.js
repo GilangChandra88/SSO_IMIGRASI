@@ -21,6 +21,7 @@ import {
   TTD_LAPORAN,
   dasarOtomatis,
   isiAtauOtomatis,
+  penanggungJawabLaporan,
   waktuTempatOtomatis,
 } from './laporanKegiatan';
 import { teksKosong } from '@/utils/teksBerformat';
@@ -140,6 +141,7 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
   const spd = pack.spd || {};
   const lpj = pack.lpj || {};
   const lap = pack.laporan || {};
+  const pjLaporan = penanggungJawabLaporan(lap, utama);
   const dasarSp = [...(sp.dasar || []).filter(Boolean), teksDipa(dipa)];
   return {
     ...data,
@@ -182,6 +184,7 @@ export function dataDokumen(pack, { dipa = null, pejabat = {} } = {}) {
     lap_tempat_terbit: String(lap.tempatTerbit || '').trim() || 'Singaraja',
     lap_ukuran: lap.ukuranKertas === 'F4' ? 'F4' : 'A4',
     lap_ttd_mode: TTD_LAPORAN.some(([k]) => k === lap.ttd) ? lap.ttd : 'pelaksana',
+    lap_penanggung_jawab: pjLaporan ? formatPegawai(pjLaporan) : '',
     // Penanda tangan "Semua pelaksana" = pelaksana yang tercantum di SPBy (Detail Transaksi)
     lap_ttd_pelaksana: (pelaksanaTransaksi(pack).length ? pelaksanaTransaksi(pack) : pelaksana).map(
       formatPegawai,

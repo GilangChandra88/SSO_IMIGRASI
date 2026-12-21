@@ -12,7 +12,8 @@ import {
   Path,
 } from '@react-pdf/renderer';
 import { pangkatBergolongan } from '@/utils/dataPegawai';
-import { nomorButir, uraiTeks } from '@/utils/teksBerformat';
+import { menjorok, nomorButir, uraiTeks } from '@/utils/teksBerformat';
+import { JARAK_FOTO, KET_FOTO, tataFoto } from '@/utils/tataFoto';
 import { isiPlaceholder } from './isiPlaceholder';
 import { lebarKolomTtd, lebarKotakTtd, ukuranMuat } from './lebarTeks';
 
@@ -2755,6 +2756,10 @@ const lapStyles = StyleSheet.create({
   baris: { flexDirection: 'row', marginTop: 2 },
   isi: { flex: 1, textAlign: 'justify' },
   paragraf: { textAlign: 'justify', textIndent: 36, marginTop: 2 },
+  paragrafRata: { textAlign: 'justify', marginTop: 2 },
+  kiri: { textAlign: 'left' },
+  tengah: { textAlign: 'center' },
+  kanan: { textAlign: 'right' },
   lanjut: { textAlign: 'justify', marginTop: 2 },
   kvLabel: { width: 82 },
   ttd: { marginLeft: '52%', marginTop: 20 },
@@ -2762,31 +2767,37 @@ const lapStyles = StyleSheet.create({
   ttdJudul: { textAlign: 'center', marginTop: 10 },
   ttdBaris: { flexDirection: 'row', justifyContent: 'center' },
   ttdKolom: { width: '50%', alignItems: 'center', paddingHorizontal: 8, marginTop: 6 },
-  // Lampiran foto dokumentasi: 2 kolom × 3 baris per halaman A4
-  fotoBaris: { flexDirection: 'row', justifyContent: 'center', marginTop: 10 },
-  fotoKolom: { width: '50%', paddingHorizontal: 6, alignItems: 'center' },
-  foto: {
-    width: '100%',
-    height: 200,
-    objectFit: 'contain',
-    borderWidth: 0.6,
-    borderColor: '#9CA3AF',
+  ttdSebutan: { marginTop: 6 },
+  ttdTengah: { alignItems: 'center', marginTop: 18 },
+  // Lampiran foto dokumentasi: ukuran tiap foto dari tataFoto (@/utils/tataFoto)
+  fotoBaris: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginBottom: JARAK_FOTO,
   },
+  foto: { objectFit: 'cover', borderWidth: 0.6, borderColor: '#9CA3AF' },
   fotoGagal: { justifyContent: 'center', alignItems: 'center', color: '#6B7280', fontSize: 9 },
-  fotoKet: { marginTop: 3, fontSize: 9.5, textAlign: 'center' },
+  // Tinggi keterangan + jaraknya = KET_FOTO (tataFoto)
+  fotoKet: {
+    marginTop: 3,
+    marginBottom: KET_FOTO - 12.5,
+    lineHeight: 1,
+    fontSize: 9.5,
+    textAlign: 'center',
+  },
 });
 
 /**
  * Satu blok TTD pelaksana: ruang tanda tangan, nama, NIP. `lebar` = ruang nama (pt); nama yang
  * lebih panjang diperkecil hurufnya supaya tetap satu baris (bawaan: kolom TTD 50% − padding).
  */
-const TtdPelaksana = ({ pegawai, no, lebar = 224 }) => {
+const TtdPelaksana = ({ pegawai, no, lebar = 224, kosong = '[Nama Pelaksana]' }) => {
   const [nama, nip] = String(pegawai || '').split('\n');
   return (
     <>
       <View style={{ height: 50 }} />
       <NamaTtd
-        teks={`${no ? `${no}. ` : ''}${nama || '[Nama Pelaksana]'}`}
+        teks={`${no ? `${no}. ` : ''}${nama || kosong}`}
         font="Helvetica"
         ukuran={10.5}
         lebar={lebar}
@@ -2874,8 +2885,10 @@ const PENUTUP_UTUH = 1200;
 
 const panjangIsi = (b) => (b ? b.isi.reduce((n, p) => n + p.teks.length, 0) : 0);
 
-const TeksLap = ({ teks, kosong }) => {
-  const blok = uraiTeks(teks);
+// awal = penanda daftar tertulis tingkat teratas ('huruf' di bawah judul bernomor, lihat
+// rapikanDaftarManual); perataan & inden baris pertama milik tiap paragraf (b.rata, b.inden)
+const TeksLap = ({ teks, kosong, awal }) => {
+  const blok = uraiTeks(teks, { awal });
   if (!blok.length) return <Text style={lapStyles.paragraf}>{kosong}</Text>;
   const nomor = nomorButir(blok);
   const hasil = [];
@@ -2905,17 +2918,23 @@ const satuBlokLap = (b, k, nomor) =>
   b.jenis === 'li' ? (
     <View key={k} style={[lapStyles.baris, { marginLeft: b.tingkat * 18 }]}>
       <Text style={lapStyles.nomor}>{nomor[k]}</Text>
-      <Text style={lapStyles.isi}>
+      <Text style={[lapStyles.isi, lapStyles[b.rata]]}>
         <PotonganLap isi={b.isi} />
       </Text>
     </View>
   ) : b.jenis === 'lanjut' ? (
     // Paragraf lanjutan butir: sejajar teks butirnya, tanpa nomor & tanpa inden baris pertama
-    <Text key={k} style={[lapStyles.lanjut, { marginLeft: (b.tingkat + 1) * 18 }]}>
+    <Text
+      key={k}
+      style={[lapStyles.lanjut, lapStyles[b.rata], { marginLeft: (b.tingkat + 1) * 18 }]}
+    >
       <PotonganLap isi={b.isi} />
     </Text>
   ) : (
-    <Text key={k} style={lapStyles.paragraf}>
+    <Text
+      key={k}
+      style={[menjorok(b) ? lapStyles.paragraf : lapStyles.paragrafRata, lapStyles[b.rata]]}
+    >
       {/* textIndent baru berlaku bila anak pertama berupa teks, bukan <Text> bersarang */}
       {'\u200b'}
       <PotonganLap isi={b.isi} />
@@ -2974,7 +2993,7 @@ const LaporanKegiatan = ({ data }) => {
 
   // Penanda tangan. Berkas lama: setiap pelaksana Surat Perintah (tanpa pelaksana: penanda tangan
   // lama). Format 2 menurut pilihan di form: semua pelaksana yang ada di SPBy, penanggung jawab
-  // (pelaksana utama), atau keduanya (penanggung jawab di blok terpisah di bawahnya).
+  // yang dipilih untuk laporan itu, atau keduanya (penanggung jawab di blok terpisah di bawahnya).
   const mode = baru ? data.lap_ttd_mode || 'pelaksana' : 'pelaksana';
   const daftarTtd = baru
     ? Array.isArray(data.lap_ttd_pelaksana) && data.lap_ttd_pelaksana.length
@@ -3005,8 +3024,12 @@ const LaporanKegiatan = ({ data }) => {
     </View>
   );
 
+  // Penanggung jawab laporan (dipilih di form); beda dari pelaksana utama dokumen Fase 3
+  const PJ_KOSONG = '[Nama Penanggung Jawab]';
+  const ttdPj = <TtdPelaksana pegawai={data.lap_penanggung_jawab} kosong={PJ_KOSONG} />;
+
   // Satu penanda tangan rata kanan (bawaan 48% lebar isi), melebar ke kiri bila nama panjang
-  const ttdTunggal = (pegawai, judul, bertanggal, gaya) => (
+  const ttdTunggal = (pegawai, judul, bertanggal, gaya, kosong) => (
     <KotakTtd
       style={gaya}
       min={230}
@@ -3020,7 +3043,7 @@ const LaporanKegiatan = ({ data }) => {
         <>
           {bertanggal && tempatTanggal}
           <Text style={bertanggal ? { marginTop: 6 } : undefined}>{judul}</Text>
-          <TtdPelaksana pegawai={pegawai} lebar={lebar} />
+          <TtdPelaksana pegawai={pegawai} lebar={lebar} kosong={kosong} />
         </>
       )}
     </KotakTtd>
@@ -3047,6 +3070,38 @@ const LaporanKegiatan = ({ data }) => {
     );
   };
 
+  // Keduanya: satu pelaksana → Penanggung Jawab di kiri & pelaksana di kanan dalam satu baris;
+  // beberapa pelaksana → kolom pelaksana, lalu Penanggung Jawab di tengah di bawahnya. Semua blok
+  // rata tengah supaya sejajar.
+  const ttdKeduanya = () => {
+    if (daftarTtd.length > 1) {
+      return (
+        <>
+          {ttdPelaksana()}
+          <View wrap={false} style={lapStyles.ttdTengah}>
+            <Text>Penanggung Jawab,</Text>
+            {ttdPj}
+          </View>
+        </>
+      );
+    }
+    return (
+      <View wrap={false}>
+        <View style={lapStyles.ttd}>{tempatTanggal}</View>
+        <View style={lapStyles.ttdBaris}>
+          <View style={lapStyles.ttdKolom}>
+            <Text style={lapStyles.ttdSebutan}>Penanggung Jawab,</Text>
+            {ttdPj}
+          </View>
+          <View style={lapStyles.ttdKolom}>
+            <Text style={lapStyles.ttdSebutan}>Pegawai yang Melaksanakan Tugas,</Text>
+            <TtdPelaksana pegawai={daftarTtd[0]} />
+          </View>
+        </View>
+      </View>
+    );
+  };
+
   const ukuran = baru && data.lap_ukuran === 'F4' ? UKURAN_F4 : 'A4';
   return (
     <>
@@ -3057,17 +3112,17 @@ const LaporanKegiatan = ({ data }) => {
 
         <BagianLap huruf="A" judul="Pendahuluan">
           <SubPoinLap no={1} judul="Umum" utuh>
-            <Isi teks={data.lap_pendahuluan} kosong="[Umum]" />
+            <Isi awal="huruf" teks={data.lap_pendahuluan} kosong="[Umum]" />
           </SubPoinLap>
           <SubPoinLap no={2} judul="Maksud dan Tujuan" utuh>
-            <Isi teks={data.lap_maksud} kosong="[Maksud dan tujuan]" />
+            <Isi awal="huruf" teks={data.lap_maksud} kosong="[Maksud dan tujuan]" />
           </SubPoinLap>
           <SubPoinLap no={3} judul="Ruang Lingkup" utuh>
-            <Isi teks={data.lap_ruang_lingkup} kosong="[Ruang lingkup]" />
+            <Isi awal="huruf" teks={data.lap_ruang_lingkup} kosong="[Ruang lingkup]" />
           </SubPoinLap>
           <SubPoinLap no={4} judul="Dasar">
             {baru ? (
-              <TeksLap teks={data.lap_dasar} kosong="[Dasar]" />
+              <TeksLap awal="huruf" teks={data.lap_dasar} kosong="[Dasar]" />
             ) : (
               <DaftarLap items={dasar.length ? dasar : ['[Dasar]']} penanda={huruf} />
             )}
@@ -3079,10 +3134,10 @@ const LaporanKegiatan = ({ data }) => {
             {kartuPelaksana.slice(1)}
           </SubPoinLap>
           <SubPoinLap no={2} judul="Waktu dan Tempat Kegiatan" utuh>
-            <Isi teks={waktuTempat} kosong="[Waktu dan tempat kegiatan]" />
+            <Isi awal="huruf" teks={waktuTempat} kosong="[Waktu dan tempat kegiatan]" />
           </SubPoinLap>
           <SubPoinLap no={3} judul="Uraian Kegiatan">
-            <Isi teks={data.lap_pelaksanaan} kosong="[Uraian kegiatan]" />
+            <Isi awal="huruf" teks={data.lap_pelaksanaan} kosong="[Uraian kegiatan]" />
           </SubPoinLap>
         </BagianLap>
 
@@ -3108,10 +3163,16 @@ const LaporanKegiatan = ({ data }) => {
           </BagianLap>
 
           {mode === 'utama'
-            ? ttdTunggal(data.pelaksana_utama, 'Penanggung Jawab,', true, { marginTop: 20 })
-            : ttdPelaksana()}
-          {mode === 'keduanya' &&
-            ttdTunggal(data.pelaksana_utama, 'Penanggung Jawab,', false, { marginTop: 18 })}
+            ? ttdTunggal(
+                data.lap_penanggung_jawab,
+                'Penanggung Jawab,',
+                true,
+                { marginTop: 20 },
+                PJ_KOSONG,
+              )
+            : mode === 'keduanya'
+              ? ttdKeduanya()
+              : ttdPelaksana()}
         </View>
       </Page>
       <LampiranFotoLaporan data={data} ukuran={ukuran} />
@@ -3121,36 +3182,47 @@ const LaporanKegiatan = ({ data }) => {
 
 /**
  * Halaman lampiran foto dokumentasi Laporan Kegiatan (`data.lap_foto`: data URL per foto, diisi
- * modul LPJ tepat sebelum PDF disusun; `null` = foto gagal dimuat). 2 foto per baris, baris
- * tidak terpotong antarhalaman. Tanpa foto → tidak ada halaman.
+ * modul LPJ tepat sebelum PDF disusun; `null` = foto gagal dimuat; `data.lap_foto_rasio`: rasio
+ * lebar/tinggi tiap foto). Susunan & ukuran foto dari `tataFoto` (@/utils/tataFoto), sama dengan
+ * pratinjau kertas di form Laporan Kegiatan. Tanpa foto → tidak ada halaman.
  */
 const LampiranFotoLaporan = ({ data, ukuran }) => {
   const foto = Array.isArray(data.lap_foto) ? data.lap_foto : [];
   if (!foto.length) return null;
-  const baris = [];
-  for (let i = 0; i < foto.length; i += 2) baris.push(foto.slice(i, i + 2));
-  return (
-    <Page size={ukuran} style={lapStyles.page}>
-      <Text style={lapStyles.judul}>LAMPIRAN DOKUMENTASI KEGIATAN</Text>
-      <Text style={lapStyles.subjudul}>{data.lap_judul || '[Judul Kegiatan]'}</Text>
-      {baris.map((isi, r) => (
-        <View key={r} style={lapStyles.fotoBaris} wrap={false}>
-          {isi.map((src, k) => (
-            <View key={k} style={lapStyles.fotoKolom}>
-              {src ? (
-                <Image src={src} style={lapStyles.foto} />
-              ) : (
-                <View style={[lapStyles.foto, lapStyles.fotoGagal]}>
-                  <Text>[Foto tidak dapat dimuat]</Text>
-                </View>
-              )}
-              <Text style={lapStyles.fotoKet}>Foto {r * 2 + k + 1}</Text>
-            </View>
-          ))}
+  const rasio = Array.isArray(data.lap_foto_rasio) ? data.lap_foto_rasio : [];
+  const { halaman } = tataFoto(
+    foto.map((_, i) => rasio[i]),
+    ukuran === 'A4' ? 'A4' : 'F4',
+  );
+  return halaman.map((baris, h) => (
+    <Page key={h} size={ukuran} style={lapStyles.page}>
+      {h === 0 && (
+        <>
+          <Text style={lapStyles.judul}>LAMPIRAN DOKUMENTASI KEGIATAN</Text>
+          <Text style={lapStyles.subjudul}>{data.lap_judul || '[Judul Kegiatan]'}</Text>
+        </>
+      )}
+      {baris.map((b, r) => (
+        <View key={r} style={lapStyles.fotoBaris}>
+          {b.foto.map((f, k) => {
+            const ukuranFoto = { width: f.lebar, height: b.tinggi };
+            return (
+              <View key={f.indeks} style={{ width: f.lebar, marginLeft: k ? JARAK_FOTO : 0 }}>
+                {foto[f.indeks] ? (
+                  <Image src={foto[f.indeks]} style={[lapStyles.foto, ukuranFoto]} />
+                ) : (
+                  <View style={[lapStyles.foto, lapStyles.fotoGagal, ukuranFoto]}>
+                    <Text>[Foto tidak dapat dimuat]</Text>
+                  </View>
+                )}
+                <Text style={lapStyles.fotoKet}>Foto {f.indeks + 1}</Text>
+              </View>
+            );
+          })}
         </View>
       ))}
     </Page>
-  );
+  ));
 };
 
 // ─── LEMBAR VERIFIKASI PPK ────────────────────────────────────────────────────

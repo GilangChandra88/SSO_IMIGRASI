@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FaMagic, FaPen } from 'react-icons/fa';
+import { FaMagic, FaPen, FaUserPlus } from 'react-icons/fa';
 import { pangkatBergolongan } from '@/utils/dataPegawai';
 import { PANJANG } from '@/utils/batas';
 import { nomorButir, teksKosong, uraiTeks } from '@/utils/teksBerformat';
-import { STATUS, T } from '@/utils/uiTokens';
+import { T } from '@/utils/uiTokens';
 import { LAP_PENUTUP_BAKU } from '../data/masterLpj';
 import { TTD_LAPORAN, tanggalPanjang } from '../utils/laporanKegiatan';
 import { labelIdentitas } from '../utils/supplier';
 import { kelasBlok } from '../utils/domTeks';
 import BilahFormat from './BilahFormat';
+import PenanggungJawabModal from './PenanggungJawabModal';
+import PengaturanKertas from './PengaturanKertas';
 import EditorKertas from './EditorKertas';
 
 /*
@@ -42,6 +44,7 @@ const BATAS = {
   ],
 };
 const TINGGI = { A4: 1123, F4: 1247 };
+const HURUF = { awal: 'huruf' };
 const LEBAR = {
   A4: '@min-[860px]:w-[794px] @min-[860px]:min-h-[1123px]',
   F4: '@min-[860px]:w-[813px] @min-[860px]:min-h-[1247px]',
@@ -59,8 +62,8 @@ const Potongan = ({ isi }) =>
   ));
 
 /** Teks bertanda sebagai tampilan baca-saja, susunannya sama dengan editor & PDF. */
-function TeksLayar({ teks }) {
-  const blok = uraiTeks(teks);
+function TeksLayar({ teks, awal }) {
+  const blok = uraiTeks(teks, { awal });
   const nomor = nomorButir(blok);
   return (
     <div className="text-justify [&>div+div]:mt-[3px]">
@@ -103,11 +106,11 @@ const TombolKecil = ({ onClick, children, title }) => (
  * Isian yang punya isi otomatis (A.4 Dasar, B.2 Waktu dan Tempat): kosong = isi otomatis dari
  * SP/SPD (baca-saja); "Sunting" menyalin isi otomatis ke isian agar bisa diubah.
  */
-function IsianOtomatis({ id, label, value, otomatis, onChange, sumber }) {
+function IsianOtomatis({ id, label, value, otomatis, onChange, sumber, awal }) {
   if (teksKosong(value)) {
     return (
       <div className="group relative -mx-2 px-2 py-1 rounded border border-dashed border-transparent hover:border-[#CBD3DE]">
-        <TeksLayar teks={otomatis} />
+        <TeksLayar teks={otomatis} awal={awal} />
         <div className="mt-0.5 flex flex-wrap items-center gap-2 font-sans not-italic text-[11px] text-[#687588]">
           <span>Otomatis dari {sumber}</span>
           <TombolKecil onClick={() => onChange(otomatis)} title={`Sunting ${label}`}>
@@ -125,6 +128,7 @@ function IsianOtomatis({ id, label, value, otomatis, onChange, sumber }) {
         value={value}
         onChange={onChange}
         maks={PANJANG.teksLaporan}
+        awal={awal}
       />
       <div className="-mt-1 mb-2 font-sans text-[11px]">
         <TombolKecil onClick={() => onChange('')} title={`Kembalikan ${label} ke isi otomatis`}>
@@ -155,9 +159,9 @@ const KartuPelaksana = ({ p, no }) => (
   </div>
 );
 
-/** Blok tanda tangan satu pegawai: ruang TTD, nama, NIP. */
-const TtdNama = ({ p, no }) => (
-  <div className="text-center">
+/** Blok tanda tangan satu pegawai: ruang TTD, nama, NIP (`kiri` = satu penanda tangan, seperti PDF). */
+const TtdNama = ({ p, no, kiri }) => (
+  <div className={kiri ? 'text-left' : 'text-center'}>
     <div className="h-14" />
     <div>
       {no ? `${no}. ` : ''}
@@ -176,9 +180,12 @@ const KELAS_INLINE =
 /**
  * @param {{
  *   lap: object, ubah: (patch: object) => void, errors: object, uraian: string,
- *   pelaksana: object[], penandaTangan: object[], utama: object|null,
- *   dasarAuto: string, waktuAuto: string
- * }} props  pelaksana = semua pelaksana SP (B.1); penandaTangan = pelaksana yang ada di SPBy
+ *   pelaksana: object[], penandaTangan: object[], penanggungJawab: object|null,
+ *   pegawai: object[], loadingPegawai?: boolean, dasarAuto: string, waktuAuto: string,
+ *   onLihatPdf?: () => void, children?: React.ReactNode
+ * }} props  pelaksana = semua pelaksana SP (B.1); penandaTangan = pelaksana yang ada di SPBy;
+ *   penanggungJawab = yang dipilih untuk laporan ini (null = belum); pegawai = pilihannya;
+ *   children = lembar berikutnya di meja yang sama (Lampiran Dokumentasi Kegiatan)
  */
 export default function KertasLaporan({
   lap,
@@ -187,13 +194,18 @@ export default function KertasLaporan({
   uraian,
   pelaksana,
   penandaTangan,
-  utama,
+  penanggungJawab,
+  pegawai,
+  loadingPegawai,
   dasarAuto,
   waktuAuto,
+  onLihatPdf,
+  children,
 }) {
   const ukuran = lap.ukuranKertas === 'F4' ? 'F4' : 'A4';
   const kertasRef = useRef(null);
   const [halaman, setHalaman] = useState(1);
+  const [pilihPj, setPilihPj] = useState(false); // jendela pilih penanggung jawab
 
   // Jumlah halaman perkiraan dari tinggi kertas di layar (hanya saat kertas selebar aslinya)
   useEffect(() => {
@@ -206,7 +218,9 @@ export default function KertasLaporan({
     return () => ro.disconnect();
   }, [ukuran]);
 
-  const isian = (key, label, placeholder, wajib = true) => (
+  // awal = penanda daftar tertulis tingkat teratas: 'huruf' di bawah judul bernomor (A.1–A.3,
+  // B.3), 'angka' di bawah judul berhuruf (C–E); lihat rapikanDaftarManual
+  const isian = (key, label, placeholder, { wajib = true, awal = 'angka' } = {}) => (
     <EditorKertas
       id={`lap-${key}`}
       label={label}
@@ -215,6 +229,7 @@ export default function KertasLaporan({
       placeholder={placeholder}
       galat={wajib ? errors[key] : undefined}
       maks={PANJANG.teksLaporan}
+      awal={awal}
     />
   );
 
@@ -260,7 +275,7 @@ export default function KertasLaporan({
           <div>
             {tempatTanggal}
             <div className="mt-1.5">Pegawai yang Melaksanakan Tugas,</div>
-            <TtdNama p={daftarTtd[0]} />
+            <TtdNama p={daftarTtd[0]} kiri />
           </div>
         </div>
       );
@@ -287,24 +302,104 @@ export default function KertasLaporan({
     );
   };
 
-  const blokPj = (bertanggal) => (
-    <div className={`flex justify-end ${bertanggal ? 'mt-5' : 'mt-6'}`}>
+  // Mode yang memakai penanggung jawab: orangnya selalu dipilih sendiri, jadi jendelanya langsung
+  // dibuka selama belum ada yang dipilih
+  const ubahTtd = (kode) => {
+    if (kode === 'pelaksana') {
+      ubah({ ttd: kode });
+      return;
+    }
+    ubah({ ttd: kode, penanggungJawab: lap.penanggungJawab || null });
+    if (!lap.penanggungJawab) setPilihPj(true);
+  };
+
+  /** Tanda tangan penanggung jawab: klik namanya untuk memilih/mengganti orangnya. */
+  const ttdPj = (kiri) => (
+    <button
+      type="button"
+      id="lap-penanggungJawab"
+      title={penanggungJawab ? 'Ganti penanggung jawab' : 'Pilih penanggung jawab'}
+      aria-invalid={errors.penanggungJawab ? 'true' : undefined}
+      onClick={() => setPilihPj(true)}
+      className={`block ${kiri ? '-ml-2' : 'mx-auto'} px-2 rounded border border-dashed scroll-mt-40 transition-colors duration-150 ${
+        errors.penanggungJawab
+          ? 'border-[#ef4444] bg-[#fef2f2]'
+          : penanggungJawab
+            ? 'border-transparent hover:border-[#CBD3DE]'
+            : 'border-[#CBD3DE] hover:border-[#2A78D6] hover:bg-[#eff6ff]'
+      }`}
+    >
+      {penanggungJawab ? (
+        <TtdNama p={penanggungJawab} kiri={kiri} />
+      ) : (
+        <span
+          className={`h-24 min-w-[180px] flex flex-col items-center justify-center gap-1.5 italic ${
+            errors.penanggungJawab ? 'text-[#A62D2D]' : 'text-[#687588]'
+          }`}
+        >
+          <FaUserPlus size={16} />
+          Pilih penanggung jawab
+        </span>
+      )}
+    </button>
+  );
+
+  const blokPj = () => (
+    <div className="flex justify-end mt-5">
       <div>
-        {bertanggal && tempatTanggal}
-        <div className={bertanggal ? 'mt-1.5' : ''}>Penanggung Jawab,</div>
-        <TtdNama p={utama} />
+        {tempatTanggal}
+        <div className="mt-1.5">Penanggung Jawab,</div>
+        {ttdPj(true)}
       </div>
     </div>
   );
 
+  // Keduanya (sama dengan PDF): satu pelaksana → Penanggung Jawab kiri & pelaksana kanan dalam satu
+  // baris; beberapa pelaksana → kolom pelaksana, lalu Penanggung Jawab di tengah di bawahnya
+  const blokKeduanya = () =>
+    daftarTtd.length > 1 ? (
+      <>
+        {blokPelaksana()}
+        <div className="mt-6 text-center">
+          <div>Penanggung Jawab,</div>
+          {ttdPj(false)}
+        </div>
+      </>
+    ) : (
+      <div className="mt-5">
+        <div className="flex justify-end">{tempatTanggal}</div>
+        <div className="grid grid-cols-2 gap-x-4 mt-2.5 text-center">
+          <div>
+            <div>Penanggung Jawab,</div>
+            {ttdPj(false)}
+          </div>
+          <div>
+            <div>Pegawai yang Melaksanakan Tugas,</div>
+            <TtdNama p={daftarTtd[0]} />
+          </div>
+        </div>
+      </div>
+    );
+
   return (
     <div className="@container rounded-2xl bg-[#E3E8EF] dark:bg-[#0A121D] px-2 sm:px-4 pb-8">
-      {/* Bilah format menempel di atas saat kertas digulir */}
+      {/* Panel alat (format teks + pengaturan laporan) menempel di atas saat kertas digulir;
+          di ponsel dua baris yang bisa digeser menyamping */}
       <div className="sticky top-0 z-10 pt-3 pb-2 bg-[#E3E8EF] dark:bg-[#0A121D]">
         <div
-          className={`${T.surface} ${T.border} border rounded-xl px-2.5 py-2 shadow-[0_4px_14px_rgba(15,23,42,.08)] mx-auto max-w-[813px]`}
+          className={`${T.surface} ${T.border} border rounded-xl px-2.5 py-2 shadow-[0_4px_14px_rgba(15,23,42,.08)] mx-auto w-fit max-w-full flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5`}
         >
           <BilahFormat />
+          <PengaturanKertas
+            ukuran={ukuran}
+            ttd={mode}
+            jumlahTtd={daftarTtd.length}
+            penanggungJawab={penanggungJawab}
+            ubah={ubah}
+            onTtd={ubahTtd}
+            onPilihPj={() => setPilihPj(true)}
+            onLihatPdf={onLihatPdf}
+          />
         </div>
       </div>
 
@@ -384,13 +479,18 @@ export default function KertasLaporan({
 
         <Bagian no="A" judul="Pendahuluan">
           <Bagian no={1} judul="Umum" wajib className="mt-1">
-            {isian('pendahuluan', 'A.1 Umum', 'Klik untuk menulis gambaran umum kegiatan…')}
+            {isian('pendahuluan', 'A.1 Umum', 'Klik untuk menulis gambaran umum kegiatan…', HURUF)}
           </Bagian>
           <Bagian no={2} judul="Maksud dan Tujuan" wajib className="mt-1">
-            {isian('maksud', 'A.2 Maksud dan Tujuan', 'Klik untuk menulis maksud dan tujuan…')}
+            {isian(
+              'maksud',
+              'A.2 Maksud dan Tujuan',
+              'Klik untuk menulis maksud dan tujuan…',
+              HURUF,
+            )}
           </Bagian>
           <Bagian no={3} judul="Ruang Lingkup" wajib className="mt-1">
-            {isian('ruangLingkup', 'A.3 Ruang Lingkup', 'Klik untuk menulis ruang lingkup…')}
+            {isian('ruangLingkup', 'A.3 Ruang Lingkup', 'Klik untuk menulis ruang lingkup…', HURUF)}
           </Bagian>
           <Bagian no={4} judul="Dasar" className="mt-1">
             <IsianOtomatis
@@ -400,6 +500,7 @@ export default function KertasLaporan({
               otomatis={dasarAuto}
               onChange={(v) => ubah({ dasar: v })}
               sumber="Surat Perintah & DIPA"
+              awal="huruf"
             />
           </Bagian>
         </Bagian>
@@ -423,6 +524,7 @@ export default function KertasLaporan({
               otomatis={waktuAuto}
               onChange={(v) => ubah({ waktuTempat: v })}
               sumber="SPD"
+              awal="huruf"
             />
           </Bagian>
           <Bagian no={3} judul="Uraian Kegiatan" wajib className="mt-1">
@@ -430,6 +532,7 @@ export default function KertasLaporan({
               'pelaksanaan',
               'B.3 Uraian Kegiatan',
               'Klik untuk menguraikan pelaksanaan kegiatan…',
+              HURUF,
             )}
           </Bagian>
         </Bagian>
@@ -441,53 +544,27 @@ export default function KertasLaporan({
           {isian('kesimpulan', 'D. Simpulan dan Saran', 'Klik untuk menulis simpulan dan saran…')}
         </Bagian>
         <Bagian no="E" judul="Penutup">
-          {isian(
-            'penutup',
-            'E. Penutup',
-            `${LAP_PENUTUP_BAKU} (kalimat baku bila dikosongkan)`,
-            false,
-          )}
+          {isian('penutup', 'E. Penutup', `${LAP_PENUTUP_BAKU} (kalimat baku bila dikosongkan)`, {
+            wajib: false,
+          })}
         </Bagian>
 
-        {/* Pilihan penanda tangan: hanya di layar, tidak ikut tercetak */}
-        <fieldset
-          className={`mt-6 rounded-lg border border-dashed px-3 py-2 font-sans text-[12px] ${STATUS.infoBorder} bg-[#eff6ff]`}
-        >
-          <legend className="px-1 text-[11px] font-bold uppercase tracking-[.05em] text-[#1D5CA8]">
-            Penanda tangan laporan
-          </legend>
-          <div className="flex flex-wrap gap-1.5">
-            {TTD_LAPORAN.map(([kode, label, ket]) => (
-              <label
-                key={kode}
-                title={ket}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border cursor-pointer transition-colors duration-150 ${
-                  mode === kode
-                    ? 'bg-[#0f2040] border-[#0f2040] text-white'
-                    : 'bg-white border-[#CBD3DE] text-[#101A2C] hover:bg-[#F3F5F8]'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="ttd-laporan"
-                  value={kode}
-                  checked={mode === kode}
-                  onChange={() => ubah({ ttd: kode })}
-                  className="sr-only"
-                />
-                <span className="font-semibold">{label}</span>
-              </label>
-            ))}
-          </div>
-          <p className="mt-1 text-[11px] text-[#55627A]">
-            {TTD_LAPORAN.find(([k]) => k === mode)[2]}
-            {mode !== 'utama' && ` (${daftarTtd.length} orang)`}.
-          </p>
-        </fieldset>
-
-        {mode === 'utama' ? blokPj(true) : blokPelaksana()}
-        {mode === 'keduanya' && blokPj(false)}
+        {mode === 'utama' ? blokPj() : mode === 'keduanya' ? blokKeduanya() : blokPelaksana()}
       </div>
+      {children}
+      {pilihPj && (
+        <PenanggungJawabModal
+          pelaksana={pelaksana}
+          pegawai={pegawai}
+          loading={loadingPegawai}
+          terpilih={penanggungJawab}
+          onPilih={(orang) => {
+            ubah({ penanggungJawab: orang });
+            setPilihPj(false);
+          }}
+          onClose={() => setPilihPj(false)}
+        />
+      )}
     </div>
   );
 }
