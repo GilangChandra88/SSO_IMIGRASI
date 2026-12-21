@@ -2744,6 +2744,7 @@ const lapStyles = StyleSheet.create({
   baris: { flexDirection: 'row', marginTop: 2 },
   isi: { flex: 1, textAlign: 'justify' },
   paragraf: { textAlign: 'justify', textIndent: 36, marginTop: 2 },
+  lanjut: { textAlign: 'justify', marginTop: 2 },
   kvLabel: { width: 82 },
   ttd: { marginLeft: '52%', marginTop: 20 },
   ttdLabel: { width: 74 },
@@ -2785,10 +2786,14 @@ const TtdPelaksana = ({ pegawai, no, lebar = 224 }) => {
 };
 
 // Judul tidak boleh tertinggal sendirian di bawah halaman: judul + `pembuka` selalu satu halaman,
-// dan bagian `utuh` (isi pendek) tidak dipotong antarhalaman.
+// dan judul baru diletakkan bila masih ada ruang untuk beberapa baris isi sesudahnya
+// (`minPresenceAhead`; bagian `utuh` = isi biasanya pendek, minta ruang lebih). Isi sendiri boleh
+// berlanjut ke halaman berikutnya, supaya isi panjang tidak meninggalkan halaman kosong.
+const SISA_JUDUL = { biasa: 32, utuh: 46 };
+
 const BagianLap = ({ huruf, judul, pembuka, utuh, children }) => (
-  <View wrap={!utuh}>
-    <View wrap={false}>
+  <View>
+    <View wrap={false} minPresenceAhead={SISA_JUDUL[utuh ? 'utuh' : 'biasa']}>
       <View style={lapStyles.bagian}>
         <Text style={lapStyles.nomor}>{huruf}.</Text>
         <Text>{judul}</Text>
@@ -2800,8 +2805,8 @@ const BagianLap = ({ huruf, judul, pembuka, utuh, children }) => (
 );
 
 const SubPoinLap = ({ no, judul, pembuka, utuh, children }) => (
-  <View style={{ marginTop: 4 }} wrap={!utuh}>
-    <View wrap={false}>
+  <View style={{ marginTop: 4 }}>
+    <View wrap={false} minPresenceAhead={SISA_JUDUL[utuh ? 'utuh' : 'biasa']}>
       <View style={{ flexDirection: 'row' }}>
         <Text style={lapStyles.nomor}>{no}.</Text>
         <Text>{judul}</Text>
@@ -2851,27 +2856,60 @@ const PotonganLap = ({ isi }) =>
     </Text>
   ));
 
+// Butir sampai sepanjang ini (±10 baris) dicetak utuh dalam satu halaman; penutup sampai
+// sepanjang ini dicetak satu halaman bersama tanda tangan
+const BUTIR_UTUH = 1400;
+const PENUTUP_UTUH = 1200;
+
+const panjangIsi = (b) => (b ? b.isi.reduce((n, p) => n + p.teks.length, 0) : 0);
+
 const TeksLap = ({ teks, kosong }) => {
   const blok = uraiTeks(teks);
   if (!blok.length) return <Text style={lapStyles.paragraf}>{kosong}</Text>;
   const nomor = nomorButir(blok);
-  return blok.map((b, k) =>
-    b.jenis === 'li' ? (
-      <View key={k} style={[lapStyles.baris, { marginLeft: b.tingkat * 18 }]}>
-        <Text style={lapStyles.nomor}>{nomor[k]}</Text>
-        <Text style={lapStyles.isi}>
-          <PotonganLap isi={b.isi} />
-        </Text>
-      </View>
-    ) : (
-      <Text key={k} style={lapStyles.paragraf}>
-        {/* textIndent baru berlaku bila anak pertama berupa teks, bukan <Text> bersarang */}
-        {'\u200b'}
+  const hasil = [];
+  for (let k = 0; k < blok.length; k++) {
+    const b = blok[k];
+    if (b.jenis !== 'li') {
+      hasil.push(satuBlokLap(b, k, nomor));
+      continue;
+    }
+    // Nomor tidak boleh terpisah dari teksnya, dan butir tidak tertinggal sendirian di dasar
+    // halaman tanpa penjelasannya: butir + paragraf lanjutan pertamanya satu kesatuan (kecuali
+    // sangat panjang, maka boleh terpotong)
+    const ikut = blok[k + 1]?.jenis === 'lanjut' ? blok[k + 1] : null;
+    hasil.push(
+      <View key={k} wrap={panjangIsi(b) + panjangIsi(ikut) > BUTIR_UTUH}>
+        {satuBlokLap(b, k, nomor)}
+        {ikut && satuBlokLap(ikut, k + 1, nomor)}
+      </View>,
+    );
+    if (ikut) k++;
+  }
+  return hasil;
+};
+
+/** Satu blok teks bertanda Laporan Kegiatan: butir, paragraf lanjutan, atau paragraf. */
+const satuBlokLap = (b, k, nomor) =>
+  b.jenis === 'li' ? (
+    <View key={k} style={[lapStyles.baris, { marginLeft: b.tingkat * 18 }]}>
+      <Text style={lapStyles.nomor}>{nomor[k]}</Text>
+      <Text style={lapStyles.isi}>
         <PotonganLap isi={b.isi} />
       </Text>
-    ),
+    </View>
+  ) : b.jenis === 'lanjut' ? (
+    // Paragraf lanjutan butir: sejajar teks butirnya, tanpa nomor & tanpa inden baris pertama
+    <Text key={k} style={[lapStyles.lanjut, { marginLeft: (b.tingkat + 1) * 18 }]}>
+      <PotonganLap isi={b.isi} />
+    </Text>
+  ) : (
+    <Text key={k} style={lapStyles.paragraf}>
+      {/* textIndent baru berlaku bila anak pertama berupa teks, bukan <Text> bersarang */}
+      {'\u200b'}
+      <PotonganLap isi={b.isi} />
+    </Text>
   );
-};
 
 // F4 / Folio 21,5 × 33 cm (pt)
 const UKURAN_F4 = [609.45, 935.43];
@@ -3051,15 +3089,19 @@ const LaporanKegiatan = ({ data }) => {
           <Isi teks={simpulan} kosong="[Simpulan dan saran]" />
         </BagianLap>
 
-        <BagianLap huruf="E" judul="Penutup" utuh>
-          <Isi teks={data.lap_penutup} kosong="[Penutup]" />
-        </BagianLap>
+        {/* Penutup + tanda tangan satu halaman (tanda tangan tidak sendirian di halaman
+            terakhir), kecuali penutupnya panjang */}
+        <View wrap={String(data.lap_penutup || '').length > PENUTUP_UTUH}>
+          <BagianLap huruf="E" judul="Penutup" utuh>
+            <Isi teks={data.lap_penutup} kosong="[Penutup]" />
+          </BagianLap>
 
-        {mode === 'utama'
-          ? ttdTunggal(data.pelaksana_utama, 'Penanggung Jawab,', true, { marginTop: 20 })
-          : ttdPelaksana()}
-        {mode === 'keduanya' &&
-          ttdTunggal(data.pelaksana_utama, 'Penanggung Jawab,', false, { marginTop: 18 })}
+          {mode === 'utama'
+            ? ttdTunggal(data.pelaksana_utama, 'Penanggung Jawab,', true, { marginTop: 20 })
+            : ttdPelaksana()}
+          {mode === 'keduanya' &&
+            ttdTunggal(data.pelaksana_utama, 'Penanggung Jawab,', false, { marginTop: 18 })}
+        </View>
       </Page>
       <LampiranFotoLaporan data={data} ukuran={ukuran} />
     </>
