@@ -97,9 +97,10 @@ export const simpanKoreksi = (berkasId, koreksi, uid) =>
 /**
  * Selesaikan verifikasi: POK dan pejabat dibekukan untuk Lembar Verifikasi. Centang dokumen tidak
  * diubah; pemanggil memastikan semua dokumen wajib sudah dicentang (`wajibBelum`).
- * @param {{ pokBeku: object, pejabatBeku: object }} data
+ * @param {{ pokBeku: object, pejabatBeku: object, bagian?: string }} data  bagian = "Bagian" Lembar
+ *   Verifikasi yang dibekukan (hanya berkas Non-Perjadin berpelaksana utama supplier)
  */
-export function selesaikanVerifikasi(berkasId, { pokBeku, pejabatBeku }, uid) {
+export function selesaikanVerifikasi(berkasId, { pokBeku, pejabatBeku, bagian }, uid) {
   return simpanKeuangan(
     berkasId,
     {
@@ -108,10 +109,18 @@ export function selesaikanVerifikasi(berkasId, { pokBeku, pejabatBeku }, uid) {
       'verifikasi.selesaiOleh': uid,
       pokBeku,
       pejabatBeku,
+      ...(bagian ? { 'verifikasi.bagian': bagian } : {}),
     },
     uid,
   );
 }
+
+/**
+ * Catat "Bagian" Lembar Verifikasi pilihan Keuangan ('' = kembali ke Alokasi Pagu). Hanya untuk berkas
+ * Non-Perjadin yang pelaksana utamanya supplier.
+ */
+export const simpanBagianLembar = (berkasId, nama, uid) =>
+  simpanKeuangan(berkasId, { 'verifikasi.bagian': String(nama || '').trim() }, uid);
 
 /** Catat nomor kwitansi SAKTI (tahap SAKTI selesai). */
 export const simpanSakti = (berkasId, nomorKwitansi, uid) =>

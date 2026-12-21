@@ -1,11 +1,13 @@
 /**
- * Hitungan Ringkasan Pagu (tanpa Firebase): angka SAKTI Item satu versi MAK dijumlahkan per KRO, lalu
- * per urusan/subseksi menurut pasangan `mak_kro_unit`. Item & induk yang nonaktif dilewati, sama
- * dengan Rekap MAK Setup. Realisasi LPJ di aplikasi (`mak_rekap`) ikut dijumlahkan ke KRO Item-nya,
- * termasuk Item yang tercatat di versi lain (dicocokkan lewat jalur kode KRO).
+ * Hitungan Ringkasan Pagu & Alokasi Pagu (tanpa Firebase). Angka SAKTI Item satu versi MAK dijumlahkan
+ * ke **titik setelan** alokasinya: setelan pada Item itu atau leluhur terdekatnya (`setelanUntuk`),
+ * lalu titik setelan dikelompokkan per urusan/subseksi. Item tanpa setelan masuk "Belum dialokasikan"
+ * per KRO. Item & induk yang nonaktif dilewati, sama dengan Rekap MAK Setup. Realisasi LPJ di
+ * aplikasi (`mak_rekap`) ikut dijumlahkan menurut Item-nya, termasuk Item yang tercatat di versi lain
+ * (dicocokkan lewat jalur kode).
  */
-import { tingkatUnit } from '@/utils/unitKerja';
-import { indeksKunci, sisaItem, urutNode } from '../../makPohon';
+import { setelanUntuk } from '../../alokasiPagu';
+import { LABEL_TINGKAT, indeksKunci, sisaItem, urutNode } from '../../makPohon';
 
 const aktif = (n) => n?.aktif !== false;
 
@@ -27,6 +29,14 @@ const tambahkan = (ke, dari) => {
   });
   return ke;
 };
+
+/** Angka SAKTI satu Item. */
+const angkaItem = (n) => ({
+  pagu: n.pagu || 0,
+  lock: n.lockPagu || 0,
+  realisasi: (n.realisasiLalu || 0) + (n.realisasiIni || 0),
+  sisa: sisaItem(n),
+});
 
 /** Persen realisasi SAKTI terhadap pagu (0 bila pagu kosong). */
 export const persenSerap = ({ pagu, realisasi }) => (pagu > 0 ? (realisasi / pagu) * 100 : 0);
@@ -50,11 +60,22 @@ function aktifBerantai(byId, n) {
   return true;
 }
 
+/** Kode leluhur sebuah node (Program … induknya), mis. 'BF · 6161 · BAA'. */
+export function jalurKode(byId, n) {
+  const kode = [];
+  let p = n?.indukId ? byId.get(n.indukId) : null;
+  for (let i = 0; p && p.tingkat !== 'tahun' && i < 9; i++) {
+    kode.unshift(p.kode || p.nama || '');
+    p = p.indukId ? byId.get(p.indukId) : null;
+  }
+  return kode.filter(Boolean).join(' · ');
+}
+
 /**
- * KRO aktif satu versi dalam urutan pohon, masing-masing dengan Program & Kegiatan-nya.
- * @returns {{ kunci: string, kro: object, program: object|null, kegiatan: object|null }[]}
+ * Pohon satu versi: anak aktif per induk (urut), urutan DFS, dan jumlah pagu Item aktif per node.
+ * @returns {{ anak: Map<string, object[]>, urutan: Map<string, number>, pagu: Map<string, number> }}
  */
-export function daftarKro(nodes) {
+export function pohonVersi(nodes) {
   const anak = new Map();
   nodes.forEach((n) => {
     if (!aktif(n)) return;
@@ -63,47 +84,24 @@ export function daftarKro(nodes) {
     anak.get(k).push(n);
   });
   anak.forEach((d) => d.sort(urutNode));
-  const { kunci } = indeksKunci(nodes);
-  const hasil = [];
-  const telusuri = (indukId, jalur, dalam) => {
-    if (dalam > 3) return;
-    (anak.get(indukId) || []).forEach((n) => {
-      if (n.tingkat === 'kro') {
-        hasil.push({
-          kunci: kunci(n.id),
-          kro: n,
-          program: jalur.program,
-          kegiatan: jalur.kegiatan,
-        });
-      } else if (n.tingkat !== 'item') {
-        telusuri(n.id, { ...jalur, [n.tingkat]: n }, dalam + 1);
-      }
-    });
+  const urutan = new Map();
+  const pagu = new Map();
+  const jalan = (n, dalam) => {
+    urutan.set(n.id, urutan.size);
+    let jumlah = n.tingkat === 'item' ? n.pagu || 0 : 0;
+    if (dalam < 9) {
+      (anak.get(n.id) || []).forEach((c) => {
+        jumlah += jalan(c, dalam + 1);
+      });
+    }
+    pagu.set(n.id, jumlah);
+    return jumlah;
   };
-  nodes
-    .filter((n) => n.tingkat === 'tahun')
-    .forEach((akar) => telusuri(akar.id, { program: null, kegiatan: null }, 0));
-  return hasil;
+  nodes.filter((n) => n.tingkat === 'tahun' && aktif(n)).forEach((n) => jalan(n, 0));
+  return { anak, urutan, pagu };
 }
 
-/**
- * Unit yang bisa dipasangkan dengan KRO: urusan/subseksi, ditambah subbagian/seksi yang tidak punya
- * unit aktif di bawahnya. `aktifPohon` = `useUnitKerja().aktif` (urut pohon).
- * @returns {{ unit: object, induk: object|null }[]}
- */
-export function unitPilihan(aktifPohon) {
-  const byId = new Map(aktifPohon.map((u) => [u.id, u]));
-  const punyaAnak = new Set(aktifPohon.map((u) => u.indukId).filter(Boolean));
-  return aktifPohon
-    .filter((u) => {
-      const t = tingkatUnit(u.jenis);
-      return t === 2 || (t === 1 && !punyaAnak.has(u.id));
-    })
-    .map((u) => {
-      const induk = byId.get(u.indukId);
-      return { unit: u, induk: induk && induk.jenis !== 'kantor' ? induk : null };
-    });
-}
+export { unitPilihan } from '../../alokasiPagu';
 
 /**
  * Susun Ringkasan Pagu.
@@ -111,75 +109,121 @@ export function unitPilihan(aktifPohon) {
  * @param {object[]} p.nodes  isi versi MAK yang berlaku
  * @param {object[]} [p.nodesLain]  node versi lain untuk Item LPJ yang tidak ada di `nodes`
  * @param {Record<string, { total: number }>} [p.rekapItem]  `mak_rekap.item`
- * @param {Record<string, string>} [p.kroUnit]  kunciKro → unitId
+ * @param {Record<string, string>} [p.alokasi]  jalur kode → unitId (`mak_alokasi_pagu`)
  * @param {object[]} p.unitAktif  `useUnitKerja().aktif`
  * @returns {{ kelompok: { unit: object, induk: object|null, baris: object[], total: object }[],
  *   belum: { baris: object[], total: object }, total: object, lpjTakDikenal: number }}
- *   baris = { kunci, kode, nama, jalur, unitHilang, diluarVersi, ...angka }; `belum` = KRO tanpa
- *   pasangan (atau unitnya sudah nonaktif); lpjTakDikenal = LPJ yang Item-nya tidak ditemukan
+ *   baris = { kunci, tingkat, kode, nama, jalur, pengecualian[], unitHilang, diluarVersi, ...angka }:
+ *   satu baris per titik setelan (atau per KRO untuk yang belum dialokasikan); pengecualian =
+ *   setelan lebih dalam di bawahnya { kunci, tingkat, kode, nama, unitNama } yang angkanya tidak
+ *   ikut di baris ini; lpjTakDikenal = LPJ yang Item-nya tidak ditemukan
  */
-export function susunRingkasan({ nodes, nodesLain = [], rekapItem = {}, kroUnit = {}, unitAktif }) {
+export function susunRingkasan({ nodes, nodesLain = [], rekapItem = {}, alokasi = {}, unitAktif }) {
   const byId = new Map([...nodesLain, ...nodes].map((n) => [n.id, n]));
   const { kunci } = indeksKunci([...byId.values()]);
-  const baris = new Map();
-  const barisDari = (kro, info = {}) => {
-    const k = kunci(kro.id);
-    if (!baris.has(k)) {
-      const kegiatan = byId.get(kro.indukId);
-      const program = kegiatan ? byId.get(kegiatan.indukId) : null;
-      baris.set(k, {
-        kunci: k,
-        kode: kro.kode || '',
-        nama: kro.nama || '',
-        jalur: [program?.kode, kegiatan?.kode].filter(Boolean).join(' · '),
+  const { cari } = indeksKunci(nodes); // titik setelan dicari di versi berlaku saja
+  const { urutan } = pohonVersi(nodes);
+  const unitById = new Map(unitAktif.map((u) => [u.id, u]));
+  const baris = new Map(); // kunci baris → baris ('belum:<kunci KRO>' untuk yang belum dialokasikan)
+
+  const barisDari = (kunciBaris, node, info) => {
+    if (!baris.has(kunciBaris)) {
+      baris.set(kunciBaris, {
+        kunci: kunciBaris,
+        nodeId: node.id,
+        tingkat: LABEL_TINGKAT[node.tingkat] || '',
+        kode: node.kode || '',
+        nama: node.nama || '',
+        jalur: jalurKode(byId, node),
+        urut: urutan.get(node.id) ?? Number.MAX_SAFE_INTEGER,
+        pengecualian: [],
+        unitHilang: false,
         diluarVersi: false,
         ...angkaKosong(),
         ...info,
       });
     }
-    return baris.get(k);
+    return baris.get(kunciBaris);
   };
 
-  // KRO versi berlaku (termasuk yang belum punya Item) dalam urutan pohon
-  daftarKro(nodes).forEach(({ kro }) => barisDari(kro));
+  // Baris tujuan sebuah Item: titik setelannya, atau KRO-nya di kelompok "Belum dialokasikan"
+  const tujuan = (itemId) => {
+    const s = setelanUntuk(alokasi, byId, kunci, itemId);
+    if (s && unitById.has(s.unitId)) {
+      return barisDari(s.kunci, byId.get(s.nodeId), { unitId: s.unitId });
+    }
+    const kro = kroDari(byId, itemId);
+    if (!kro) return null;
+    const b = barisDari(`belum:${kunci(kro.id)}`, kro, { unitId: '' });
+    if (s) b.unitHilang = true;
+    return b;
+  };
+
+  // Titik setelan yang ada di versi berlaku (juga yang belum punya Item), urut pohon
+  const titik = Object.entries(alokasi)
+    .map(([k, unitId]) => ({ k, unitId, node: cari(k) }))
+    .filter((t) => t.node && urutan.has(t.node.id));
+  titik.forEach(({ k, unitId, node }) => {
+    if (unitById.has(unitId)) barisDari(k, node, { unitId });
+  });
+  // KRO yang sama sekali belum tersentuh setelan (di atas, di dalam, atau di bawahnya) tetap tampil
+  const tersentuh = new Set();
+  titik.forEach(({ node }) => {
+    const kro = kroDari(byId, node.id);
+    if (kro) tersentuh.add(kro.id);
+  });
+  nodes.forEach((n) => {
+    if (n.tingkat !== 'kro' || !urutan.has(n.id) || tersentuh.has(n.id)) return;
+    if (setelanUntuk(alokasi, byId, kunci, n.id)) return;
+    barisDari(`belum:${kunci(n.id)}`, n, { unitId: '' });
+  });
+
   nodes.forEach((n) => {
     if (n.tingkat !== 'item' || !aktifBerantai(byId, n)) return;
-    const kro = kroDari(byId, n.id);
-    if (!kro) return;
-    tambahkan(barisDari(kro), {
-      pagu: n.pagu || 0,
-      lock: n.lockPagu || 0,
-      realisasi: (n.realisasiLalu || 0) + (n.realisasiIni || 0),
-      sisa: sisaItem(n),
-    });
+    const b = tujuan(n.id);
+    if (b) tambahkan(b, angkaItem(n));
   });
 
   let lpjTakDikenal = 0;
   Object.entries(rekapItem || {}).forEach(([itemId, r]) => {
     const total = r?.total || 0;
     if (!total) return;
-    const kro = kroDari(byId, itemId);
-    if (!kro) {
+    const b = byId.has(itemId) ? tujuan(itemId) : null;
+    if (!b) {
       lpjTakDikenal += total;
       return;
     }
-    barisDari(kro, { diluarVersi: true }).lpj += total;
+    b.lpj += total;
+    if (!urutan.has(itemId)) b.diluarVersi = true;
   });
 
-  const unitById = new Map(unitAktif.map((u) => [u.id, u]));
+  // Pengecualian: setelan lebih dalam yang setelan induk terdekatnya adalah titik ini
+  titik.forEach(({ k, unitId, node }) => {
+    const induk = node.indukId ? setelanUntuk(alokasi, byId, kunci, node.indukId) : null;
+    const b = induk && baris.get(induk.kunci);
+    if (!b) return;
+    b.pengecualian.push({
+      kunci: k,
+      tingkat: LABEL_TINGKAT[node.tingkat] || '',
+      kode: node.kode || '',
+      nama: node.nama || '',
+      unitNama: unitById.get(unitId)?.nama || 'unit nonaktif',
+    });
+  });
+
   const perUnit = new Map();
   const belum = { baris: [], total: angkaKosong() };
-  baris.forEach((b) => {
-    const unitId = kroUnit[b.kunci];
-    const unit = unitId ? unitById.get(unitId) : null;
-    if (!unit) {
-      belum.baris.push({ ...b, unitHilang: !!unitId });
-      tambahkan(belum.total, b);
-      return;
-    }
-    if (!perUnit.has(unit.id)) perUnit.set(unit.id, []);
-    perUnit.get(unit.id).push(b);
-  });
+  [...baris.values()]
+    .sort((a, b) => a.urut - b.urut)
+    .forEach((b) => {
+      if (!b.unitId) {
+        belum.baris.push(b);
+        tambahkan(belum.total, b);
+        return;
+      }
+      if (!perUnit.has(b.unitId)) perUnit.set(b.unitId, []);
+      perUnit.get(b.unitId).push(b);
+    });
 
   const kelompok = unitAktif
     .filter((u) => perUnit.has(u.id))

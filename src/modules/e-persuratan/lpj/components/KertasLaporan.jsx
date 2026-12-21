@@ -6,6 +6,7 @@ import { nomorButir, teksKosong, uraiTeks } from '@/utils/teksBerformat';
 import { STATUS, T } from '@/utils/uiTokens';
 import { LAP_PENUTUP_BAKU } from '../data/masterLpj';
 import { TTD_LAPORAN, tanggalPanjang } from '../utils/laporanKegiatan';
+import { labelIdentitas } from '../utils/supplier';
 import { kelasBlok } from '../utils/domTeks';
 import BilahFormat from './BilahFormat';
 import EditorKertas from './EditorKertas';
@@ -141,7 +142,7 @@ const KartuPelaksana = ({ p, no }) => (
     <div className="flex-1 grid grid-cols-[86px_1fr] sm:grid-cols-[110px_1fr]">
       {[
         ['Nama', (p.nama || '-').toUpperCase()],
-        ['NIP', p.nip || '-'],
+        [labelIdentitas(p), p.nip || '-'],
         ['Pangkat/Gol.', pangkatBergolongan(p.pangkat || '-')],
         ['Jabatan', p.jabatan || '-'],
       ].map(([k, v]) => (
@@ -162,7 +163,9 @@ const TtdNama = ({ p, no }) => (
       {no ? `${no}. ` : ''}
       {p?.nama || '[Nama Pelaksana]'}
     </div>
-    <div>NIP. {p?.nip || '[NIP]'}</div>
+    <div>
+      {labelIdentitas(p)}. {p?.nip || '[NIP]'}
+    </div>
   </div>
 );
 

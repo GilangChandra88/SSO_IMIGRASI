@@ -70,6 +70,17 @@ const fmtNip = (nip) => {
     : nip;
 };
 
+/**
+ * Nomor identitas pelaksana di string pegawai baku & label transaksi: NIP pegawai tanpa awalan, atau
+ * bertanda untuk supplier ('NIK. 5101…', 'NPWP. 01.…'). labelId/nomorId/teksId mencetaknya dengan
+ * label yang benar.
+ */
+const RE_ID_LAIN = /^(NIK|NPWP)\.\s*/;
+const RE_ID = /^(NIP|NIK|NPWP)\./;
+const labelId = (v) => String(v || '').match(RE_ID_LAIN)?.[1] || 'NIP';
+const nomorId = (v) => String(v || '').replace(RE_ID_LAIN, '');
+const teksId = (v) => `${labelId(v)}. ${nomorId(v)}`;
+
 /** Pisahkan string pegawai baku ("Nama\nNIP. ...\n...") menjadi nama & NIP. */
 const namaNip = (str) => {
   const l = String(str || '').split('\n');
@@ -349,9 +360,9 @@ const SuratPerintah = ({ data }) => {
                       <Text style={{ fontFamily: 'Times-Bold' }}>{l[0]}</Text>
                     </View>
                     <View style={styles.row}>
-                      <Text style={{ width: 50 }}>NIP</Text>
+                      <Text style={{ width: 50 }}>{labelId(l[1]?.replace('NIP. ', ''))}</Text>
                       <Text style={styles.colonCol}>:</Text>
-                      <Text>{l[1]?.replace('NIP. ', '') || '-'}</Text>
+                      <Text>{nomorId(l[1]?.replace('NIP. ', '')) || '-'}</Text>
                     </View>
                     <View style={styles.row}>
                       <Text style={{ width: 50 }}>Pangkat</Text>
@@ -403,7 +414,7 @@ const LampiranSuratPerintah = ({ data }) => {
         <View style={{ flex: 1 }}>
           {[
             ['Nama', nama.toUpperCase()],
-            ['NIP', isi(nip, 'NIP. ')],
+            [labelId(isi(nip, 'NIP. ')), nomorId(isi(nip, 'NIP. '))],
             ['Pangkat / Gol Ruang', pangkatBergolongan(isi(pangkat, 'Pangkat: '))],
             ['Jabatan', isi(jabatan, 'Jabatan: ')],
           ].map(([label, nilai]) => (
@@ -984,10 +995,10 @@ const RincianSPBy = ({ data }) => {
             </View>
             <View style={{ flexDirection: 'row', marginBottom: 2 }}>
               <View style={{ width: 100 }}>
-                <Text>NIP</Text>
+                <Text>{labelId(pNip)}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text>: {pNip}</Text>
+                <Text>: {nomorId(pNip)}</Text>
               </View>
             </View>
             <View style={{ flexDirection: 'row', marginBottom: 12 }}>
@@ -1135,7 +1146,7 @@ const RincianSPBy = ({ data }) => {
                         ukuran={11}
                         lebar={lebar}
                       />
-                      <Text>NIP. {pNip}</Text>
+                      <Text>{teksId(pNip)}</Text>
                     </>
                   ),
                 },
@@ -1284,7 +1295,7 @@ const Kwitansi = ({ data }) => {
                 ukuran={11}
                 lebar={lebar}
               />
-              <Text>NIP. {nipPenerima}</Text>
+              <Text>{teksId(nipPenerima)}</Text>
             </>
           )}
         </KotakTtd>
@@ -1543,7 +1554,7 @@ const SuratPerintahBayar = ({ data }) => {
                   ukuran={10}
                   lebar={lebar}
                 />
-                <Text>NIP. {nipPenerima}</Text>
+                <Text>{teksId(nipPenerima)}</Text>
               </>
             ),
           },
@@ -1836,7 +1847,7 @@ const RincianPerjalananTugas = ({ data }) => {
                         ukuran={10}
                         lebar={lebar}
                       />
-                      {nipPenerima && <Text>NIP. {nipPenerima}</Text>}
+                      {nipPenerima && <Text>{teksId(nipPenerima)}</Text>}
                     </>
                   ),
                 },
@@ -1936,7 +1947,7 @@ const Nominatif = ({ data }) => {
       if (found) {
         const lines = found.split('\n');
         pNama = lines[0];
-        pNip = lines.find((l) => l.startsWith('NIP')) || '';
+        pNip = lines.find((l) => RE_ID.test(l)) || '';
         const pangkat = lines.find((l) => l.startsWith('Pangkat: '))?.replace('Pangkat: ', '');
         pPangkat = pangkat && pangkat !== '-' ? pangkatBergolongan(pangkat) : '';
         pJabatan =
@@ -2345,7 +2356,7 @@ const SPTJMPelaksana = ({ data, packItem }) => {
 
       {[
         ['Nama', pegawaiName.toUpperCase()],
-        ['NIP', nip],
+        [labelId(nip), nomorId(nip)],
         ['Jabatan', jabatan],
       ].map(([label, value]) => (
         <View key={label} style={sptjmStyles.kv}>
@@ -2397,7 +2408,7 @@ const SPTJMPelaksana = ({ data, packItem }) => {
         baris={[
           [`${tempat}, ${tglTtd}`, 'Times-Roman', 11.5],
           [pegawaiName.toUpperCase(), 'Times-Bold', 11.5],
-          [`NIP. ${nip}`, 'Times-Roman', 11.5],
+          [teksId(nip), 'Times-Roman', 11.5],
         ]}
       >
         {(lebar) => (
@@ -2413,7 +2424,7 @@ const SPTJMPelaksana = ({ data, packItem }) => {
               ukuran={11.5}
               lebar={lebar}
             />
-            <Text>NIP. {nip}</Text>
+            <Text>{teksId(nip)}</Text>
           </>
         )}
       </KotakTtd>
@@ -2639,7 +2650,7 @@ const SuratPernyataanPengeluaran = ({ data }) => {
                         ukuran={11}
                         lebar={lebar}
                       />
-                      <Text>NIP. {pelaksana.nip}</Text>
+                      <Text>{teksId(pelaksana.nip)}</Text>
                     </>
                   ),
                 },
@@ -2780,7 +2791,7 @@ const TtdPelaksana = ({ pegawai, no, lebar = 224 }) => {
         ukuran={10.5}
         lebar={lebar}
       />
-      <Text>NIP. {nip?.replace('NIP. ', '') || '[NIP]'}</Text>
+      <Text>{teksId(nip?.replace('NIP. ', '') || '[NIP]')}</Text>
     </>
   );
 };
@@ -2932,7 +2943,7 @@ const LaporanKegiatan = ({ data }) => {
         <View style={{ flex: 1 }}>
           {[
             ['Nama', l[0]?.toUpperCase()],
-            ['NIP', l[1]?.replace('NIP. ', '')],
+            [labelId(l[1]?.replace('NIP. ', '')), nomorId(l[1]?.replace('NIP. ', ''))],
             ['Pangkat/Gol.', l[2]?.replace('Pangkat: ', '')],
             ['Jabatan', l[3]?.replace('Jabatan: ', '')],
           ].map(([label, nilai]) => (
@@ -3682,7 +3693,7 @@ const NotaDinas = ({ data }) => {
               ukuran={11}
               lebar={lebar}
             />
-            <Text>NIP. {nipPelaksana}</Text>
+            <Text>{teksId(nipPelaksana)}</Text>
           </>
         )}
       </KotakTtd>

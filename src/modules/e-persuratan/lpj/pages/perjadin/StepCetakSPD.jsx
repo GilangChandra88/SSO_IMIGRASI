@@ -13,6 +13,7 @@ import { pesanGalat } from '@/utils/pesanGalat';
 import { BTN, FORM, NAVY, STATUS, T } from '@/utils/uiTokens';
 import { ANIM } from '@/utils/animasi';
 import { tandaiDicetak, tandaiDicetakBanyak } from '../../services/berkasDb';
+import { adalahSupplier, labelIdentitas } from '../../utils/supplier';
 
 const inisial = (nama) =>
   String(nama || '')
@@ -131,6 +132,7 @@ export default function StepCetakSPD({ ctx }) {
                     <div className="min-w-0">
                       <div className={`text-[13.5px] font-semibold ${T.ink}`}>{p.nama}</div>
                       <div className={`text-[11.5px] ${T.ink2}`}>
+                        {adalahSupplier(p) ? `${labelIdentitas(p)} ` : ''}
                         {p.nip || '-'} · {p.jabatan || '-'}
                       </div>
                     </div>

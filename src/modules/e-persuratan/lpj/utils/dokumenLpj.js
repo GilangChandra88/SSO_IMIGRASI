@@ -24,6 +24,7 @@ import {
   waktuTempatOtomatis,
 } from './laporanKegiatan';
 import { teksKosong } from '@/utils/teksBerformat';
+import { labelIdentitas, nomorBertanda } from './supplier';
 import { dataLembar } from './verifikasiLogic';
 
 // Dokumen yang sudah punya template PDF (key dokumen → id definisi surat)
@@ -57,9 +58,14 @@ const SURAT_KHUSUS_LPJ = [
 // Lampiran Non-Perjadin berupa berkas unggahan (field di bagian `lampiran`)
 const FILE_DOCS = NP_PACK_DOCS.map((d) => d.key);
 
-/** Format baku string pegawai (sama dengan SuratForm): 4 baris. */
-export const formatPegawai = (p) =>
-  `${p.nama}\nNIP. ${p.nip || '-'}\nPangkat: ${p.pangkat || '-'}\nJabatan: ${p.jabatan || '-'}`;
+/**
+ * Format baku string pegawai (sama dengan SuratForm): 4 baris. Supplier ber-NIK/NPWP menulis baris
+ * kedua dengan labelnya ('NIK. …'), dibaca template lewat labelId di SuratPreviewCanvas.jsx.
+ */
+export const formatPegawai = (p) => {
+  const id = labelIdentitas(p) === 'NIP' ? `NIP. ${p.nip || '-'}` : nomorBertanda(p);
+  return `${p.nama}\n${id}\nPangkat: ${p.pangkat || '-'}\nJabatan: ${p.jabatan || '-'}`;
+};
 
 /**
  * Tanggal acuan pejabat PPK & Bendahara untuk dokumen LPJ/SPBy sebuah berkas: tanggal LPJ (Perjadin,
@@ -74,8 +80,8 @@ export function tanggalPejabat(pack) {
   return pack.spby?.tanggal || '';
 }
 
-/** Label pegawai di baris transaksi: "NIP - Nama". */
-export const labelPegawaiTransaksi = (p) => `${p.nip || '-'} - ${p.nama}`;
+/** Label pegawai di baris transaksi: "NIP - Nama" (supplier: "NIK. … - Nama"). */
+export const labelPegawaiTransaksi = (p) => `${nomorBertanda(p)} - ${p.nama}`;
 
 /**
  * Data gabungan satu berkas untuk semua template.

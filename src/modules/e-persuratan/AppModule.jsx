@@ -10,14 +10,15 @@ import {
   FaPrint,
   FaClipboardCheck,
   FaChartPie,
+  FaTruck,
 } from 'react-icons/fa';
 import { useAuth } from '@/context/AuthContext';
 import AppLayout from '@/layouts/AppLayout';
 import TransisiHalaman from './TransisiHalaman';
 import { Dashboard } from './dashboard';
 import { NomorSuratKanim } from './surat-keluar';
-import { LPJPage, ArsipPage, VerifikasiPage } from './lpj';
-import { MakSetup, MakUnggah, MakHistory, MakKroUnit, RingkasanPagu } from './data-master';
+import { LPJPage, ArsipPage, VerifikasiPage, SupplierPage } from './lpj';
+import { MakSetup, MakUnggah, MakHistory, AlokasiPagu, RingkasanPagu } from './data-master';
 import { ScannerPage } from './scanner';
 
 const BRAND = {
@@ -118,6 +119,15 @@ export default function AppModule() {
           >
             <FaArchive size={16} className="shrink-0" />
             <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Arsip</span>
+          </Link>
+          {/* Semua pegawai boleh menambah supplier; ubah oleh pembuatnya atau Keuangan */}
+          <Link
+            to="/e-persuratan/supplier"
+            title="Supplier"
+            className={navItemClass(isActive('/e-persuratan/supplier'))}
+          >
+            <FaTruck size={16} className="shrink-0" />
+            <span className={`truncate ${isCollapsed ? 'md:hidden' : ''}`}>Supplier</span>
           </Link>
         </div>
       </div>
@@ -230,12 +240,12 @@ export default function AppModule() {
               </ProtectedRoute>
             }
           />
-          {/* Tanpa menu sendiri: dibuka dari tombol Atur KRO di MAK Setup & Ringkasan Pagu */}
+          {/* Tanpa menu sendiri: dibuka dari tombol Alokasi Pagu di MAK Setup & Ringkasan Pagu */}
           <Route
-            path="/mak-setup/kro"
+            path="/mak-setup/alokasi"
             element={
               <ProtectedRoute requireRole="keuangan">
-                <MakKroUnit />
+                <AlokasiPagu />
               </ProtectedRoute>
             }
           />
@@ -257,6 +267,7 @@ export default function AppModule() {
           />
           <Route path="/nomor-surat-kanim" element={<NomorSuratKanim />} />
           <Route path="/ringkasan-pagu" element={<RingkasanPagu />} />
+          <Route path="/supplier" element={<SupplierPage />} />
         </Routes>
       </TransisiHalaman>
     </AppLayout>

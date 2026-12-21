@@ -28,6 +28,7 @@ export const KOLEKSI = Object.freeze({
   lpjBerkas: 'lpj_berkas',
   lpjRingkas: 'lpj_ringkas',
   lpjNomor: 'lpj_nomor',
+  lpjPenyedia: 'lpj_penyedia', // supplier yang bisa menjadi pelaksana LPJ (halaman Supplier)
   lpjDrpp: 'lpj_drpp',
 
   // MAK & anggaran
@@ -36,7 +37,8 @@ export const KOLEKSI = Object.freeze({
   makRekap: 'mak_rekap',
   makDipa: 'mak_dipa',
   makPerubahan: 'mak_perubahan',
-  makKroUnit: 'mak_kro_unit', // pasangan KRO → urusan/subseksi per tahun (Ringkasan Pagu)
+  makAlokasiPagu: 'mak_alokasi_pagu', // bagian MAK → urusan/subseksi per tahun (Ringkasan Pagu)
+  makKroUnit: 'mak_kro_unit', // pasangan Atur KRO lama, hanya-baca (dimuat sekali ke Alokasi Pagu)
 
   // Persuratan
   suratKode: 'surat_kode',

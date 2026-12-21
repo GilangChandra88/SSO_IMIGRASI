@@ -24,10 +24,11 @@ import PdfGabunganModal from '../components/PdfGabunganModal';
  * nominal); `pejabat` (opsional, `{ ppk, bendahara }` salinan Orang yang dibekukan saat
  * verifikasi) mengisi tanda tangan PPK/Bendahara; yang kosong diisi pejabat yang berlaku pada
  * tanggal dokumen (`pegawai_pejabat`, lihat tanggalPejabat), dan SPD memakai PPK pada tanggal SPD.
- * "Bagian" Lembar Verifikasi Non-Perjadin = urusan/subseksi pelaksana dari Kepegawaian.
+ * "Bagian" Lembar Verifikasi Non-Perjadin = urusan/subseksi pelaksana dari Kepegawaian; bila pelaksana
+ * utamanya supplier = `bagianAlokasi` (unit Alokasi Pagu, lihat useBagianLembar) atau yang dicatat Keuangan.
  * Teks DIPA dibaca dari `mak_dipa` tahun anggaran berkas. Render `modal` di halaman pemanggil.
  */
-export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
+export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi, bagianAlokasi }) {
   const [preview, setPreview] = useState(null);
   const [mencetak, setMencetak] = useState(null);
   const urutGabungan = useRef(0); // abaikan hasil penyusunan yang popupnya sudah ditutup
@@ -52,6 +53,7 @@ export function useDokumenLpj({ pack, showToast, mak, pejabat, verifikasi }) {
     mak,
     verifikasi,
     unitPegawai: (pegawaiId) => unitById[pegawaiById[pegawaiId]?.unitId],
+    bagianAlokasi,
   };
 
   const urutLihat = useRef(0); // abaikan foto yang selesai dimuat setelah pratinjaunya ditutup

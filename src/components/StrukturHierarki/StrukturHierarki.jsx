@@ -32,6 +32,8 @@ const MAKS_HASIL = 120;
  *   konteks yang sama dengan Pohon { indeks, hierarchy, aksi, tertutup, onToggle, sorotId, wadahRef, … }
  * @param {boolean} [props.hanyaTambahan]   tanpa Pohon/Explorer/Kolom: hanya `viewTambahan` (MAK Setup);
  *   tombol Hapus ada di jendela Edit
+ * @param {boolean} [props.denganTingkatTampil]  pilihan "Tampilkan sampai <tingkat>" di bilah atas:
+ *   node di tingkat itu ditutup sehingga anaknya tersembunyi (akar tidak ikut dipilih)
  * @param {(ctx:{view:string, mencari:boolean}) => React.ReactNode} [props.slotToolbar]
  * @param {(node) => [string, React.ReactNode][]} [props.detailKolom]
  * @param {(data, ubah) => React.ReactNode} [props.isianTambahan]  isian lain di jendela Tambah/Edit;
@@ -48,6 +50,7 @@ export default function StrukturHierarki({
   denganStatus = false,
   viewTambahan = [],
   hanyaTambahan = false,
+  denganTingkatTampil = false,
   slotToolbar,
   detailKolom,
   isianTambahan,
@@ -62,6 +65,7 @@ export default function StrukturHierarki({
   const [view, setView] = useState(views[0].key);
   const [cari, setCari] = useState('');
   const [tertutup, setTertutup] = useState(() => new Set());
+  const [sampai, setSampai] = useState(''); // '' = semua tingkat terbuka
   const [jalur, setJalur] = useState([]);
   const [pilihan, setPilihan] = useState([]);
   const [pendingHapus, setPendingHapus] = useState(null);
@@ -96,6 +100,17 @@ export default function StrukturHierarki({
       ids.forEach((id) => next.delete(id));
       return next;
     });
+
+  // "Tampilkan sampai": node di tingkat terpilih dan di bawahnya ditutup, yang di atasnya dibuka
+  const tampilkanSampai = (tipe) => {
+    setSampai(tipe);
+    const batas = hierarchy.indexOf(tipe);
+    setTertutup(
+      batas < 0
+        ? new Set()
+        : new Set(nodes.filter((n) => hierarchy.indexOf(n.type) >= batas).map((n) => n.id)),
+    );
+  };
 
   const aksi = {
     tambah: (parentId, type, awal = {}) =>
@@ -213,6 +228,26 @@ export default function StrukturHierarki({
             onChange={(e) => setCari(e.target.value)}
           />
         </div>
+        {denganTingkatTampil && !q && (
+          <label className="flex items-center gap-2 shrink-0">
+            <span className={`text-[12px] font-semibold whitespace-nowrap ${T.inkMuted}`}>
+              Tampilkan sampai
+            </span>
+            <select
+              className={`${ADMIN.control} h-9 cursor-pointer`}
+              value={sampai}
+              onChange={(e) => tampilkanSampai(e.target.value)}
+              aria-label="Tampilkan sampai tingkat"
+            >
+              <option value="">Semua ({tipeAkhir})</option>
+              {hierarchy.slice(1, -1).map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {slotToolbar?.({ view, mencari: !!q })}
         {views.length > 1 && (
           <div className={ADMIN.seg} role="tablist" aria-label="Pilihan tampilan">

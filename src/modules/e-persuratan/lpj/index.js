@@ -2,6 +2,7 @@
 export { default as LPJPage } from './pages/LPJPage';
 export { default as ArsipPage } from './pages/arsip/ArsipPage';
 export { default as VerifikasiPage } from './pages/verifikasi/VerifikasiPage';
+export { default as SupplierPage } from './pages/SupplierPage';
 export { useDaftarBerkas, useRekapTahap } from './hooks/useBerkas';
 // Logika status untuk Dashboard (token tampilan ada di @/utils/uiTokens)
 export {

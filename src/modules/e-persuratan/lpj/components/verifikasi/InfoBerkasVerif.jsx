@@ -3,6 +3,7 @@ import { FaChevronDown, FaRegCopy } from 'react-icons/fa';
 import { isPerjadin, makOf, tanggalRingkas, uraianOf } from '../../utils/lpjLogic';
 import { formatTanggal } from '../../utils/formatTanggal';
 import { nipSpasi } from '../../utils/verifikasiLogic';
+import { adalahSupplier, labelIdentitas } from '../../utils/supplier';
 import { FONT, T } from '@/utils/uiTokens';
 import { ANIM, jedaKe } from '@/utils/animasi';
 import { XLBL } from './tahapTampil';
@@ -68,7 +69,7 @@ export function InfoBerkasVerif({ pack, judul, onSalin }) {
 const TAMPIL_AWAL = 1;
 
 /**
- * Daftar pelaksana berbentuk tabel (No, Nama, NIP). Bila lebih dari 3 orang: satu baris dulu,
+ * Daftar pelaksana berbentuk tabel (No, Nama, NIP; supplier memakai NIK/NPWP-nya). Bila lebih dari 3 orang: satu baris dulu,
  * sisanya lewat "Lihat N pelaksana lainnya" dalam kotak yang bisa digulir.
  */
 export function TabelPelaksana({ pelaksana }) {
@@ -88,7 +89,7 @@ export function TabelPelaksana({ pelaksana }) {
         >
           <span>No.</span>
           <span>Nama</span>
-          <span>NIP</span>
+          <span>{pelaksana.some(adalahSupplier) ? 'NIP / Identitas' : 'NIP'}</span>
         </div>
         <div className={semua ? 'max-h-[300px] overflow-y-auto overscroll-contain' : ''}>
           {tampil.length === 0 && (
@@ -108,7 +109,7 @@ export function TabelPelaksana({ pelaksana }) {
               <span
                 className={`${FONT.mono} text-[12.5px] whitespace-nowrap max-sm:col-start-2 ${T.ink2}`}
               >
-                {nipSpasi(p.nip)}
+                {adalahSupplier(p) ? `${labelIdentitas(p)} ${p.nip || '—'}` : nipSpasi(p.nip)}
               </span>
             </div>
           ))}
